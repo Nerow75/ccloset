@@ -9,8 +9,8 @@ const MAX = 1024 * 1024;
 class Logger {
   constructor(dir) {
     this.dir = dir;
-    this.file = path.join(dir, 'rangeur-cc.log');
-    this.old = path.join(dir, 'rangeur-cc.old.log');
+    this.file = path.join(dir, 'ccloset.log');
+    this.old = path.join(dir, 'ccloset.old.log');
     try { fs.mkdirSync(dir, { recursive: true }); } catch { /* journal facultatif */ }
   }
 

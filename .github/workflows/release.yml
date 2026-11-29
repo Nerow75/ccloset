@@ -36,7 +36,7 @@ jobs:
       # en parallèle et peut créer deux brouillons pour le même tag.
       - name: Créer la release brouillon
         shell: bash
-        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Rangeur CC ${GITHUB_REF_NAME#v}" --notes ""
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "CCloset ${GITHUB_REF_NAME#v}" --notes ""
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

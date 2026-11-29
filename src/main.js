@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, Notification, nativeImage, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, Notification, nativeImage, nativeTheme, clipboard } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -23,6 +23,16 @@ if (process.env.RCC_SANDBOX) {
   app.setPath('userData', path.join(sb, 'userData'));
   app.setPath('documents', path.join(sb, 'Documents'));
   app.setPath('downloads', path.join(sb, 'Downloads'));
+  if (process.env.RCC_THEME) nativeTheme.themeSource = process.env.RCC_THEME;
+} else {
+  // L'app s'appelait « Rangeur CC » : reprendre sa bibliothèque et ses réglages au premier lancement.
+  const legacy = path.join(app.getPath('appData'), 'Rangeur CC');
+  const current = app.getPath('userData');
+  try {
+    if (fs.existsSync(path.join(legacy, 'library.json')) && !fs.existsSync(path.join(current, 'library.json'))) {
+      fs.cpSync(legacy, current, { recursive: true, force: false, errorOnExist: false });
+    }
+  } catch { /* au pire, la bibliothèque repart de zéro */ }
 }
 
 const log = new Logger(path.join(app.getPath('userData'), 'logs'));
@@ -166,16 +176,26 @@ function startWatcher() {
 
 // ---------------------------------------------------------------- fenêtre + tray
 
+// Barre de titre intégrée : la barre d'app de la page occupe le haut de la fenêtre,
+// Windows dessine seulement les boutons réduire / agrandir / fermer, aux couleurs du thème.
+const TITLEBAR_H = 48;
+function titleBarColors() {
+  return nativeTheme.shouldUseDarkColors
+    ? { color: '#0e0c10', symbolColor: '#c9bfcc', height: TITLEBAR_H }
+    : { color: '#f3eef2', symbolColor: '#4a3f50', height: TITLEBAR_H };
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1120,
     height: 780,
-    minWidth: 760,
+    minWidth: 860,
     minHeight: 560,
     show: false,
-    backgroundColor: '#f6f3ee',
-    autoHideMenuBar: true,
-    title: 'Rangeur CC',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#121014' : '#faf8fa',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: titleBarColors(),
+    title: 'CCloset',
     icon: path.join(ASSETS, 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -184,8 +204,12 @@ function createWindow() {
       sandbox: true
     }
   });
+  win.removeMenu();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { if (!startHidden) win.show(); });
+  const onTheme = () => { if (win && !win.isDestroyed()) win.setTitleBarOverlay(titleBarColors()); };
+  nativeTheme.on('updated', onTheme);
+  win.on('closed', () => nativeTheme.off('updated', onTheme));
   if (process.env.RCC_SHOT) {
     // Capture d'écran automatique (développement)
     win.webContents.once('did-finish-load', () => setTimeout(async () => {
@@ -217,7 +241,7 @@ function showWindow() {
 
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, 'tray.png')));
-  tray.setToolTip('Rangeur CC : surveille tes téléchargements');
+  tray.setToolTip('CCloset : surveille tes téléchargements');
   refreshTrayMenu();
   tray.on('click', showWindow);
 }
@@ -225,7 +249,7 @@ function createTray() {
 function refreshTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Ouvrir Rangeur CC', click: showWindow },
+    { label: 'Ouvrir CCloset', click: showWindow },
     { label: 'Ouvrir le dossier Mods', click: () => paths && shell.openPath(paths.modsDir) },
     ...(update.status === 'ready' ? [{ type: 'separator' }, { label: `Installer la version ${update.version} et redémarrer`, click: installUpdate }] : []),
     { type: 'separator' },
@@ -255,7 +279,7 @@ function initUpdater() {
     setUpdate({ status: 'ready', version: i.version });
     refreshTrayMenu();
     if (store.settings.notifications && Notification.isSupported()) {
-      const n = new Notification({ title: 'Mise à jour prête', body: `Rangeur CC ${i.version} s'installera au prochain redémarrage de l'app.`, silent: true });
+      const n = new Notification({ title: 'Mise à jour prête', body: `CCloset ${i.version} s'installera au prochain redémarrage de l'app.`, silent: true });
       n.on('click', showWindow);
       n.show();
     }
@@ -299,7 +323,7 @@ async function diagnostic() {
   const yes = v => (v ? 'oui' : 'non');
   const items = store.items;
   const lines = [
-    `Rangeur CC ${app.getVersion()} (Electron ${process.versions.electron}, Windows ${os.release()} ${process.arch})`,
+    `CCloset ${app.getVersion()} (Electron ${process.versions.electron}, Windows ${os.release()} ${process.arch})`,
     `Date : ${new Date().toLocaleString('fr-FR')}`,
     `Mise à jour : ${update.status}${update.version ? ' ' + update.version : ''}${update.error ? ' (' + update.error + ')' : ''}`,
     `Dossier du jeu : ${paths ? paths.simsDir : 'introuvable'}`,
@@ -463,7 +487,7 @@ app.whenReady().then(() => {
   const firstRun = !store.data.lastScanAt;
   if (firstRun) { store.data.lastScanAt = Date.now(); store.save(); }
   app.setAppUserModelId('fr.rangeurcc.app');
-  log.info(`Démarrage de Rangeur CC ${app.getVersion()}${startHidden ? ' (en arrière-plan)' : ''}`);
+  log.info(`Démarrage de CCloset ${app.getVersion()}${startHidden ? ' (en arrière-plan)' : ''}`);
   resolvePaths();
   applyLoginItem();
   createTray();

@@ -46,7 +46,7 @@ async function test(name, fn) {
       : null
   };
 
-  console.log('Rangeur CC : tests');
+  console.log('CCloset : tests');
 
   await test('détecte le dossier Sims 4 (espaces insécables), ignore les Sims 3', () => {
     const found = findSimsUserDirs(docs).filter(d => d.path.startsWith(root));
@@ -61,7 +61,7 @@ async function test(name, fn) {
     assert.deepStrictEqual(readModOptions(paths.optionsIni), { modsEnabled: false, scriptModsEnabled: false });
     enableMods(paths.optionsIni);
     assert.deepStrictEqual(readModOptions(paths.optionsIni), { modsEnabled: true, scriptModsEnabled: true });
-    assert.ok(fs.existsSync(paths.optionsIni + '.rangeurcc.bak'));
+    assert.ok(fs.existsSync(paths.optionsIni + '.ccloset.bak'));
   });
 
   await test('extrait la miniature d\'un .package', () => {

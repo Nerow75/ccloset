@@ -153,7 +153,7 @@ async function installDownload(filePath, ctx) {
   let files;
   const isArchive = ARCHIVE_EXT.has(ext);
   if (isArchive) {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rangeur-cc-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccloset-'));
     files = await extractArchive(filePath, tmpDir);
   } else {
     files = [filePath];

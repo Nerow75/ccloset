@@ -16,7 +16,8 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-const PLACEHOLDER = '<svg class="placeholder" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M12 2.5 19 12l-7 9.5L5 12z"/><path fill="none" stroke="currentColor" stroke-width="1.5" d="M5 12h14M12 2.5v19"/></svg>';
+// Aperçu manquant : le cintre de la marque, en filigrane
+const PLACEHOLDER = '<svg class="placeholder" viewBox="0 10.5 100 49.4" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M44.2 19.2A5.8 5.8 0 1 1 50 25V30"/><path d="M28.5 46.13L9.6 55.26Q6 57 10 57H90Q94 57 90.4 55.26L71.5 46.13"/><path d="M47.53 33.89A8.8 8.8 0 1 0 47.53 46.11"/><path d="M65.13 33.89A8.8 8.8 0 1 0 65.13 46.11"/></g></svg>';
 
 function relDate(ts) {
   const d = (Date.now() - ts) / 1000;
@@ -59,11 +60,29 @@ function render() {
 }
 
 function renderStatus(d) {
-  const ok = !!d.paths;
-  $('#status').classList.toggle('off', !ok);
-  $('#statusText').textContent = ok
-    ? `Surveille ${d.settings.downloadsIsDefault ? 'tes téléchargements' : '« ' + shortPath(d.settings.downloadsDir) + ' »'} · installe dans ${d.paths.simsDir.split(/[\\/]/).pop().replace(/ /g, ' ')}`
-    : 'Dossier du jeu introuvable';
+  const box = $('#status');
+  const warnCard = (title, text, label, onClick) => {
+    box.className = 'watch warn';
+    box.replaceChildren(el('strong', {}, title), el('p', {}, text),
+      el('button', { class: 'btn small primary', onclick: onClick }, label));
+  };
+  if (!d.paths) {
+    warnCard('Dossier des Sims 4 introuvable', "Lance le jeu une fois pour qu'il le crée, ou indique-le à la main.", 'Choisir le dossier', () => run(cc.pickSimsDir));
+    return;
+  }
+  const o = d.modOptions;
+  const hasScripts = d.items.some(i => i.hasScript && i.enabled);
+  if (o && (!o.modsEnabled || (hasScripts && !o.scriptModsEnabled))) {
+    warnCard(!o.modsEnabled ? 'CC désactivé dans le jeu' : 'Mods de script désactivés',
+      d.gameRunning ? 'Ferme le jeu puis clique sur Activer.' : "Sans ça, ton CC n'apparaîtra pas dans le jeu.",
+      'Activer', () => run(cc.enableModsInGame, 'Option activée : relance le jeu pour en profiter.'));
+    return;
+  }
+  const from = d.settings.downloadsIsDefault ? 'Téléchargements' : shortPath(d.settings.downloadsDir);
+  const to = d.paths.simsDir.split(/[\\/]/).pop().replace(/\u00a0/g, ' ');
+  box.className = 'watch';
+  box.replaceChildren(el('button', { class: 'watch-ok', title: 'Voir les réglages', onclick: () => openSettings(true) },
+    el('strong', {}, 'Surveillance active'), el('span', {}, `${from} → ${to}`)));
 }
 
 function shortPath(p) {
@@ -80,31 +99,12 @@ function banner({ kind = '', title, text, actions = [] }) {
 function renderBanners(d) {
   const box = $('#banners');
   box.replaceChildren();
-  if (!d.paths) {
-    box.append(banner({
-      kind: 'warn', title: 'Je ne trouve pas le dossier des Sims 4.',
-      text: "Lance le jeu une fois pour qu'il le crée, ou indique-le à la main (Documents > Electronic Arts > Les Sims 4).",
-      actions: [{ label: 'Choisir le dossier', primary: true, onClick: () => run(cc.pickSimsDir) }]
-    }));
-    return;
-  }
-  const o = d.modOptions;
-  const hasScripts = d.items.some(i => i.hasScript && i.enabled);
-  if (o && (!o.modsEnabled || (hasScripts && !o.scriptModsEnabled))) {
-    box.append(banner({
-      kind: 'warn',
-      title: !o.modsEnabled ? 'Le contenu personnalisé est désactivé dans le jeu.' : 'Les mods de script sont désactivés dans le jeu.',
-      text: d.gameRunning
-        ? 'Ferme le jeu puis clique sur Activer, ou va dans Options du jeu > Autre.'
-        : 'Sans ça, ton CC n\'apparaîtra pas. Je peux cocher l\'option pour toi.',
-      actions: [{ label: 'Activer', primary: true, onClick: () => run(cc.enableModsInGame, 'Option activée : relance le jeu pour en profiter.') }]
-    }));
-  }
+  if (!d.paths) return;
   const u = d.update;
   if (u && u.status === 'ready' && state.updateDismissed !== u.version) {
     box.append(banner({
       title: `La version ${u.version} est prête.`,
-      text: 'Redémarre l\'app pour l\'installer, ça prend quelques secondes. Sinon, elle s\'installera la prochaine fois que tu quitteras Rangeur CC.',
+      text: 'Redémarre l\'app pour l\'installer, ça prend quelques secondes. Sinon, elle s\'installera la prochaine fois que tu quitteras CCloset.',
       actions: [
         { label: 'Redémarrer', primary: true, onClick: () => run(cc.installUpdate) },
         { label: 'Plus tard', onClick: () => { state.updateDismissed = u.version; render(); } }
@@ -138,15 +138,18 @@ function filteredItems(d) {
 function renderGrid(d) {
   const items = filteredItems(d);
   const total = d.items.length;
+  $('#libCount').textContent = total || '';
   $('#toolbar').hidden = total === 0;
   $('#empty').hidden = total !== 0;
-  const off = d.items.filter(i => !i.enabled).length;
-  $('#count').textContent = total ? `${total} CC${off ? ` · ${off} désactivé${off > 1 ? 's' : ''}` : ''}` : '';
-
   renderCategories(d);
+  const top = state.category.split('/')[0];
+  $('#libTitle').textContent = top || 'Ma bibliothèque';
+  const off = items.filter(i => !i.enabled).length;
+  $('#count').textContent = total ? `${items.length} CC${off ? ` · ${off} désactivé${off > 1 ? 's' : ''}` : ''}` : '';
+
   const grid = $('#grid');
   grid.replaceChildren(...items.map(card));
-  if (total && !items.length) grid.append(el('p', { class: 'count' }, 'Aucun résultat.'));
+  if (total && !items.length) grid.append(el('p', { class: 'browse-error' }, state.query.trim() ? `Aucun CC ne correspond à « ${state.query.trim()} ».` : 'Aucun CC ici.'));
   for (const i of d.items) state.seen.add(i.id);
 }
 
@@ -157,24 +160,27 @@ function renderCategories(d) {
     if (!i.category) continue;
     counts[i.category] = (counts[i.category] || 0) + 1;
     if (i.subcategory) {
-      const k = `${i.category}/${i.subcategory}`;
       const o = (subs[i.category] ||= {});
-      o[k] = (o[k] || 0) + 1;
+      o[i.subcategory] = (o[i.subcategory] || 0) + 1;
     }
   }
   const cats = Object.keys(counts).sort((x, y) => x.localeCompare(y, 'fr'));
-  const exists = k => counts[k] || Object.values(subs).some(o => o[k]);
-  if (state.category && !exists(state.category)) state.category = '';
-  const sel = $('#category');
-  sel.hidden = cats.length < 2 && !Object.keys(subs).length;
-  const opts = [el('option', { value: '' }, 'Toutes les catégories')];
-  for (const c of cats) {
-    opts.push(el('option', { value: c, selected: c === state.category }, `${c} (${counts[c]})`));
-    for (const [k, n] of Object.entries(subs[c] || {}).sort((a, b) => a[0].localeCompare(b[0], 'fr'))) {
-      opts.push(el('option', { value: k, selected: k === state.category }, `\u00a0\u00a0\u00a0${c} \u203a ${k.split('/')[1]} (${n})`));
-    }
-  }
-  sel.replaceChildren(...opts);
+  let [top, sub] = state.category.split('/');
+  if (top && !counts[top]) { state.category = ''; top = sub = undefined; }
+  else if (sub && !(subs[top] || {})[sub]) { state.category = top; sub = undefined; }
+  const pickCat = c => { state.category = c; renderGrid(d); $('#content').scrollTop = 0; };
+
+  if (state.view === 'library') $('#sideLabel').hidden = !cats.length;
+  $('#libCats').replaceChildren(...(cats.length ? [
+    el('button', { 'aria-current': String(!top), onclick: () => pickCat('') }, el('span', {}, 'Tout'), el('span', { class: 'n' }, d.items.length)),
+    ...cats.map(c => el('button', { 'aria-current': String(top === c), onclick: () => pickCat(c) }, el('span', {}, c), el('span', { class: 'n' }, counts[c])))
+  ] : []));
+
+  const list = top && subs[top] ? Object.keys(subs[top]).sort((x, y) => x.localeCompare(y, 'fr')) : [];
+  $('#libSubs').replaceChildren(...(list.length ? [null, ...list] : []).map(x => el('button', {
+    role: 'tab', 'aria-selected': String((x || undefined) === sub),
+    onclick: () => pickCat(x ? `${top}/${x}` : top)
+  }, x || 'Tout', x ? el('span', { class: 'n' }, subs[top][x]) : null)));
 }
 
 function card(item) {
@@ -234,7 +240,7 @@ function askDelete(menu, item) {
 
 // ------------------------------------------------------------- trouver du CC
 
-const browse = { tree: null, category: null, sub: null, order: 'new', items: [], done: false, loading: false, token: 0, error: null };
+const browse = { query: '', tree: null, category: null, sub: null, order: 'new', items: [], done: false, loading: false, token: 0, error: null };
 const prefs = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* sans stockage */ } }
@@ -247,6 +253,14 @@ function setView(v) {
   for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.v === v));
   $('#library').hidden = v !== 'library';
   $('#browse').hidden = v !== 'browse';
+  $('#libCats').hidden = v !== 'library';
+  $('#rayons').hidden = v !== 'browse';
+  $('#sideLabel').textContent = v === 'library' ? 'Catégories' : 'Rayons';
+  $('#sideLabel').hidden = v === 'library' && !$('#libCats').children.length;
+  const search = $('#search');
+  search.value = v === 'library' ? state.query : browse.query;
+  search.placeholder = v === 'library' ? 'Rechercher dans ma bibliothèque' : 'Filtrer les CC affichés';
+  $('#content').scrollTop = 0;
   if (v === 'browse') openBrowse();
 }
 
@@ -327,12 +341,15 @@ function skeleton() {
 }
 
 function renderTsrGrid() {
-  const cards = browse.items.map(tsrCard);
+  const q = browse.query.trim().toLowerCase();
+  const shown = q ? browse.items.filter(i => [i.title, i.creator].some(v => v && v.toLowerCase().includes(q))) : browse.items;
+  const cards = shown.map(tsrCard);
+  if (q && browse.items.length && !shown.length) cards.push(el('p', { class: 'browse-error' }, `Aucun CC affiché ne correspond à « ${browse.query.trim()} ». Essaie « Voir plus ».`));
   if (browse.loading && !browse.items.length) cards.push(...Array.from({ length: 8 }, skeleton));
   if (browse.error) {
     cards.push(el('div', { class: 'browse-error' }, el('p', {}, browse.error),
       el('button', { class: 'btn small', onclick: () => loadBrowse(!browse.items.length) }, 'Réessayer')));
-  } else if (!browse.loading && !browse.items.length) {
+  } else if (!browse.loading && !browse.items.length && !q) {
     cards.push(el('p', { class: 'browse-error' }, browse.order === 'new'
       ? 'Rien de ce genre dans les dernières créations. Essaie « Populaires ».'
       : 'Rien trouvé ici pour l\'instant.'));
@@ -365,7 +382,7 @@ function renderSettings(d) {
     el('time', {}, new Date(a.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })),
     el('span', { class: a.status === 'error' ? 'error' : '' }, a.message))));
   if (!d.activity.length) act.append(el('li', { class: 'empty-line' }, 'Rien depuis l\'ouverture de l\'app.'));
-  $('#version').textContent = `Rangeur CC ${d.version}`;
+  $('#version').textContent = `CCloset ${d.version}`;
   renderUpdateLine(d);
 }
 
@@ -421,8 +438,10 @@ $('#btnLogs').onclick = () => run(cc.openLogs);
 for (const box of document.querySelectorAll('[data-s]')) {
   box.onchange = () => run(async () => { await cc.setSettings({ [box.dataset.s]: box.checked }); await refresh(); });
 }
-$('#category').onchange = e => { state.category = e.target.value; renderGrid(state.data); };
-$('#search').oninput = e => { state.query = e.target.value; renderGrid(state.data); };
+$('#search').oninput = e => {
+  if (state.view === 'library') { state.query = e.target.value; if (state.data) renderGrid(state.data); }
+  else { browse.query = e.target.value; renderTsrGrid(); }
+};
 for (const b of document.querySelectorAll('#filter button')) {
   b.onclick = () => {
     state.filter = b.dataset.f;
@@ -432,7 +451,10 @@ for (const b of document.querySelectorAll('#filter button')) {
 }
 document.addEventListener('click', closeMenu);
 document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#search').focus(); $('#search').select(); return; }
   if (e.key !== 'Escape') return;
+  const search = $('#search');
+  if (document.activeElement === search && search.value) { search.value = ''; search.dispatchEvent(new Event('input')); return; }
   if (state.openMenu) closeMenu();
   else if (!$('#settings').hidden) openSettings(false);
 });

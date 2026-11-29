@@ -30,7 +30,7 @@ function enableMods(optionsIni) {
   };
   set('modsdisabled', 0);
   set('scriptmodsenabled', 1);
-  fs.copyFileSync(optionsIni, optionsIni + '.rangeurcc.bak');
+  fs.copyFileSync(optionsIni, optionsIni + '.ccloset.bak');
   fs.writeFileSync(optionsIni, txt);
 }
 

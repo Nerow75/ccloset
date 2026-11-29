@@ -3,82 +3,106 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://www.thesimsresource.com; style-src 'self'; script-src 'self'">
-  <title>Rangeur CC</title>
+  <title>CCloset</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <img src="../../assets/icon.png" alt="" width="30" height="30">
-      <div>
-        <h1>Rangeur CC</h1>
-        <p class="status" id="status"><span class="dot"></span><span id="statusText">Surveillance active</span></p>
-      </div>
+      <span class="app-ico"><svg class="mark" viewBox="0 10.5 100 49.4" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"><path d="M44.2 19.2A5.8 5.8 0 1 1 50 25V30"/><path d="M28.5 46.13L9.6 55.26Q6 57 10 57H90Q94 57 90.4 55.26L71.5 46.13"/><path class="cc" d="M47.53 33.89A8.8 8.8 0 1 0 47.53 46.11"/><path class="cc" d="M65.13 33.89A8.8 8.8 0 1 0 65.13 46.11"/></g></svg></span>
+      <h1>CCloset</h1>
     </div>
-    <div class="segmented tabs" role="tablist" id="tabs" aria-label="Vue">
-      <button role="tab" data-v="library" aria-selected="true">Ma bibliothèque</button>
-      <button role="tab" data-v="browse" aria-selected="false">Trouver du CC</button>
-    </div>
-    <div class="top-actions">
-      <button class="btn ghost" id="btnTsr" title="Ouvrir The Sims Resource dans le navigateur">Ouvrir TSR</button>
-      <button class="btn ghost" id="btnMods">Dossier Mods</button>
-      <button class="btn icon" id="btnSettings" aria-label="Réglages" title="Réglages">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-      </button>
-    </div>
+    <label class="searchbox">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></g></svg>
+      <input type="search" id="search" placeholder="Rechercher dans ma bibliothèque" autocomplete="off" aria-label="Rechercher">
+      <kbd>Ctrl K</kbd>
+    </label>
   </header>
 
-  <div id="busy" class="busy" hidden><span class="spinner"></span><span id="busyText"></span></div>
-  <div id="banners" class="banners"></div>
-
-  <main id="library">
-    <div class="toolbar" id="toolbar" hidden>
-      <input type="search" id="search" placeholder="Rechercher un CC ou un créateur" autocomplete="off">
-      <div class="segmented" role="tablist" id="filter">
-        <button role="tab" data-f="all" aria-selected="true">Tout</button>
-        <button role="tab" data-f="on" aria-selected="false">Actifs</button>
-        <button role="tab" data-f="off" aria-selected="false">Désactivés</button>
+  <div class="shell">
+    <nav class="sidebar" aria-label="Navigation">
+      <div class="side-nav" role="tablist" id="tabs" aria-label="Vue">
+        <button role="tab" data-v="library" aria-selected="true">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9 4.5v15"/></g></svg>
+          <span>Ma bibliothèque</span><span class="n" id="libCount"></span></button>
+        <button role="tab" data-v="browse" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5 6 4.5h12l2 5"/><path d="M4 9.5h16v2a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0z"/><path d="M5.5 13.5v6h13v-6"/></g></svg>
+          <span>Trouver du CC</span></button>
       </div>
-      <select id="category" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
-      <span class="count" id="count"></span>
-    </div>
 
-    <section id="grid" class="grid" aria-live="polite"></section>
+      <div class="side-section">
+        <p class="side-label" id="sideLabel">Catégories</p>
+        <div class="side-list" id="libCats" aria-label="Catégories de ma bibliothèque"></div>
+        <div class="side-list" id="rayons" aria-label="Rayons" hidden></div>
+      </div>
 
-    <section id="empty" class="empty" hidden>
-      <h2>Rien d'installé pour l'instant</h2>
-      <p>Laisse l'app ouverte (ou dans la zone de notification) et télécharge comme d'habitude.</p>
-      <ol class="steps">
-        <li><span>1</span><div><strong>Va sur The Sims Resource</strong><small>ou n'importe quel site de CC</small></div></li>
-        <li><span>2</span><div><strong>Clique sur Télécharger</strong><small>.package, .ts4script, .zip, .rar ou .7z</small></div></li>
-        <li><span>3</span><div><strong>C'est rangé</strong><small>dans Mods, avec son aperçu ici</small></div></li>
-      </ol>
-      <p class="hint">Tu peux aussi glisser-déposer des fichiers dans cette fenêtre.</p>
-      <p class="hint"><button class="btn small" id="btnGoBrowse">Trouver du CC par catégorie</button></p>
-    </section>
-  </main>
-
-  <main id="browse" class="browse" hidden>
-    <nav class="rayons" id="rayons" aria-label="Rayons"></nav>
-    <div class="browse-main">
-      <div class="browse-head">
-        <div>
-          <h2 id="browseTitle"></h2>
-          <p class="browse-hint">Clique sur un CC pour ouvrir sa page sur TSR. Télécharge-le là-bas : il sera rangé tout seul.</p>
-        </div>
-        <div class="segmented" role="tablist" id="order" aria-label="Ordre">
-          <button role="tab" data-o="new" aria-selected="true">Nouveautés</button>
-          <button role="tab" data-o="popular" aria-selected="false">Populaires</button>
+      <div class="side-foot">
+        <div class="watch" id="status"></div>
+        <div class="side-tools">
+          <button class="btn icon" id="btnMods" aria-label="Ouvrir le dossier Mods" title="Ouvrir le dossier Mods">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></button>
+          <button class="btn icon" id="btnTsr" aria-label="Ouvrir The Sims Resource" title="Ouvrir The Sims Resource dans le navigateur">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg></button>
+          <button class="btn icon" id="btnSettings" aria-label="Réglages" title="Réglages">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
         </div>
       </div>
-      <div class="chips" id="subs" role="tablist" aria-label="Sous-catégories"></div>
-      <section id="tsrGrid" class="grid" aria-live="polite"></section>
-      <div class="browse-foot">
-        <button class="btn" id="btnMore" hidden>Voir plus</button>
-        <p class="count" id="browseStatus"></p>
-      </div>
+    </nav>
+
+    <div class="content" id="content">
+      <div id="busy" class="busy" hidden><span class="spinner"></span><span id="busyText"></span></div>
+      <div id="banners" class="banners"></div>
+
+      <main id="library">
+        <div class="page-head" id="toolbar" hidden>
+          <div>
+            <h2 id="libTitle">Ma bibliothèque</h2>
+            <p class="count" id="count"></p>
+          </div>
+          <div class="segmented" role="tablist" id="filter" aria-label="État">
+            <button role="tab" data-f="all" aria-selected="true">Tout</button>
+            <button role="tab" data-f="on" aria-selected="false">Actifs</button>
+            <button role="tab" data-f="off" aria-selected="false">Désactivés</button>
+          </div>
+        </div>
+        <div class="chips" id="libSubs" role="tablist" aria-label="Sous-catégories"></div>
+
+        <section id="grid" class="grid" aria-live="polite"></section>
+
+        <section id="empty" class="empty" hidden>
+          <div class="empty-mark"><svg class="mark" viewBox="0 10.5 100 49.4" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M44.2 19.2A5.8 5.8 0 1 1 50 25V30"/><path d="M28.5 46.13L9.6 55.26Q6 57 10 57H90Q94 57 90.4 55.26L71.5 46.13"/><path class="cc" d="M47.53 33.89A8.8 8.8 0 1 0 47.53 46.11"/><path class="cc" d="M65.13 33.89A8.8 8.8 0 1 0 65.13 46.11"/></g></svg></div>
+          <h2>Rien d'installé pour l'instant</h2>
+          <p>Laisse l'app ouverte (ou dans la zone de notification) et télécharge comme d'habitude.</p>
+          <ol class="steps">
+            <li><span>1</span><div><strong>Va sur The Sims Resource</strong><small>ou n'importe quel site de CC</small></div></li>
+            <li><span>2</span><div><strong>Clique sur Télécharger</strong><small>.package, .ts4script, .zip, .rar ou .7z</small></div></li>
+            <li><span>3</span><div><strong>C'est rangé</strong><small>dans Mods, avec son aperçu ici</small></div></li>
+          </ol>
+          <p class="hint">Tu peux aussi glisser-déposer des fichiers dans cette fenêtre.</p>
+          <p class="hint"><button class="btn small" id="btnGoBrowse">Trouver du CC par catégorie</button></p>
+        </section>
+      </main>
+
+      <main id="browse" hidden>
+        <div class="page-head">
+          <div>
+            <h2 id="browseTitle"></h2>
+            <p class="count">Clique sur un CC pour ouvrir sa page sur TSR. Télécharge-le là-bas : il sera rangé tout seul.</p>
+          </div>
+          <div class="segmented" role="tablist" id="order" aria-label="Ordre">
+            <button role="tab" data-o="new" aria-selected="true">Nouveautés</button>
+            <button role="tab" data-o="popular" aria-selected="false">Populaires</button>
+          </div>
+        </div>
+        <div class="chips" id="subs" role="tablist" aria-label="Sous-catégories"></div>
+        <section id="tsrGrid" class="grid" aria-live="polite"></section>
+        <div class="browse-foot">
+          <button class="btn" id="btnMore" hidden>Voir plus</button>
+          <p class="count" id="browseStatus"></p>
+        </div>
+      </main>
     </div>
-  </main>
+  </div>
 
   <aside id="settings" class="drawer" hidden aria-label="Réglages">
     <div class="drawer-head">

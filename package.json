@@ -1,10 +1,10 @@
 {
   "name": "rangeur-cc",
-  "productName": "Rangeur CC",
-  "version": "1.3.0",
-  "description": "Installe automatiquement le CC Sims 4 téléchargé dans le bon dossier Mods.",
+  "productName": "CCloset",
+  "version": "1.4.0",
+  "description": "CCloset installe automatiquement le CC Sims 4 téléchargé dans le bon dossier Mods.",
   "main": "src/main.js",
-  "author": "Rangeur CC",
+  "author": "CCloset",
   "license": "MIT",
   "private": true,
   "scripts": {
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "fr.rangeurcc.app",
-    "productName": "Rangeur CC",
+    "productName": "CCloset",
     "directories": {
       "output": "dist"
     },
@@ -35,8 +35,8 @@
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": true,
-      "shortcutName": "Rangeur CC",
-      "artifactName": "Rangeur-CC-Setup-${version}.${ext}"
+      "shortcutName": "CCloset",
+      "artifactName": "CCloset-Setup-${version}.${ext}"
     },
     "publish": [
       {

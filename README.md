@@ -1,4 +1,4 @@
-# Rangeur CC
+# CCloset
 
 Petite app Windows qui surveille le dossier Téléchargements et range tout seul le CC des Sims 4 dans le bon dossier `Mods`, avec un aperçu.
 
@@ -13,7 +13,7 @@ Petite app Windows qui surveille le dossier Téléchargements et range tout seul
   - refuse les doublons.
 - Retrouve la page d'origine grâce au flux NTFS `Zone.Identifier` que Windows écrit sur chaque téléchargement, et récupère le titre, le créateur et l'image de la page TSR. Sans page, elle utilise la miniature contenue dans le `.package`.
 - Bibliothèque avec recherche, activation et désactivation (déplacement vers `Mods désactivés/`), suppression vers la corbeille.
-- Prévient si « Contenu personnalisé et mods » ou « Mods de script » sont désactivés dans le jeu, et peut cocher l'option (jeu fermé, une sauvegarde `Options.ini.rangeurcc.bak` est faite).
+- Prévient si « Contenu personnalisé et mods » ou « Mods de script » sont désactivés dans le jeu, et peut cocher l'option (jeu fermé, une sauvegarde `Options.ini.ccloset.bak` est faite).
 - Tourne en arrière-plan dans la zone de notification et se lance avec Windows.
 - Trouve le dossier du jeu quelle que soit la langue (le dossier français utilise des espaces insécables) et choisit le plus récemment utilisé s'il y en a plusieurs.
 
@@ -25,7 +25,7 @@ Elle ne contourne rien sur TSR : on télécharge normalement depuis le site, l'a
 npm install
 npm start          # lance l'app
 npm test           # tests du circuit d'installation (sans Electron)
-npm run dist       # génère dist\Rangeur-CC-Setup-x.y.z.exe (sans publier)
+npm run dist       # génère dist\CCloset-Setup-x.y.z.exe (sans publier)
 ```
 
 ### Publier une version
@@ -35,7 +35,7 @@ npm run dist       # génère dist\Rangeur-CC-Setup-x.y.z.exe (sans publier)
 3. L'action GitHub « Release » lance les tests, construit l'installeur et crée une release **brouillon** avec le `.exe`, le `.blockmap` et `latest.yml`.
 4. Écrire les notes sur GitHub et publier le brouillon : les apps installées la téléchargent seules (vérification au démarrage puis toutes les 6 h) et l'installent au redémarrage.
 
-Journal : `%APPDATA%\Rangeur CC\logs\rangeur-cc.log`. Réglages › « Copier le diagnostic » copie l'état de l'installation et la fin du journal, sans le nom d'utilisateur Windows.
+Journal : `%APPDATA%\CCloset\logs\ccloset.log` (les réglages de « Rangeur CC », l'ancien nom, sont repris au premier lancement). Réglages › « Copier le diagnostic » copie l'état de l'installation et la fin du journal, sans le nom d'utilisateur Windows.
 
 Bac à sable (aucun vrai dossier touché) :
 
