@@ -1,0 +1,11 @@
+name: Proposer une idée
+description: Une fonction qui te manque, un site à prendre en charge
+labels: [idée]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Ton idée
+      description: Ce que tu aimerais pouvoir faire, et pourquoi ça t'aiderait.
+    validations:
+      required: true

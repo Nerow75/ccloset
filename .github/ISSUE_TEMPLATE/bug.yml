@@ -1,0 +1,24 @@
+name: Signaler un problème
+description: Un CC mal rangé, une erreur, un plantage
+labels: [bug]
+body:
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Que s'est-il passé ?
+      description: Ce que tu as fait, ce que tu attendais, ce qui est arrivé à la place.
+    validations:
+      required: true
+  - type: input
+    id: lien
+    attributes:
+      label: Lien du CC concerné
+      description: Si le problème touche un CC précis, colle le lien de sa page.
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnostic
+      description: Dans CCloset, Réglages › « Copier le diagnostic », puis colle ici. Il ne contient pas ton nom d'utilisateur Windows.
+      render: text
+    validations:
+      required: true

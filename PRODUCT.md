@@ -41,7 +41,7 @@ L'app tourne en permanence dans la zone de notification et se lance avec Windows
 
 ## Evidence on Hand
 
-- Releases GitHub 1.1.0, 1.2.0, 1.3.0 (Nerow75/rangeur-cc).
+- Releases GitHub 1.1.0 à 1.4.0 (Nerow75/ccloset, ex-rangeur-cc).
 - Aucun témoignage, chiffre d'utilisation ou presse : ne pas en inventer.
 
 ## Product Principles
