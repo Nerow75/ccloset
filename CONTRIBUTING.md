@@ -55,8 +55,22 @@ Journal : `%APPDATA%\CCloset\logs\ccloset.log`. Les réglages de « Rangeur CC �
 - `src/core/tsr-browse.js` : lecture des listes TSR pour l'onglet « Trouver du CC »
 - `src/core/dbpf.js` : lecture des miniatures dans les `.package`
 - `src/core/preview.js` : aperçu depuis la page d'origine (TSR et balises `og:`)
-- `src/core/options.js` : réglages mods de `Options.ini`
+- `src/core/mts-browse.js` : listes Mod The Sims pour l'onglet « Trouver du CC » (catégories du site associées à nos rayons)
+- `src/core/cf-browse.js` : CurseForge via son API officielle (clé requise, voir plus bas)
+- `src/core/options.js` : réglages mods de `Options.ini`, version du jeu (`GameVersion.txt`)
+- `src/core/adopt.js` : reprise du CC déjà présent dans Mods (repérage, regroupement, rangement), testée seule
+- `src/core/health.js` : doublons et conflits (index des `.package`, comparaison des ressources), testé seul
+- `src/core/packs.js` : packs du jeu (noms et codes, lecture sur les pages TSR et Mod The Sims, packs installés). `RCC_GAME_DIR` force le dossier du jeu en développement
+- `src/core/fiftyfifty.js` : logique de l'assistant 50/50 (sans fichiers, testée seule)
 - `src/core/log.js` : journal
+- `src/renderer/i18n.js` : textes français et anglais, partagés par le processus principal et l'interface (les catégories gardent leur nom français comme identifiant)
 - `src/renderer/` : interface
 - `assets/brand/` : logo et déclinaisons ; `build/` : images et script de l'installeur
 - `DESIGN.md` : système visuel ; `PRODUCT.md` : cible et ton
+
+## Clé CurseForge
+
+CurseForge n'autorise que son API officielle, avec une clé personnelle à demander sur https://console.curseforge.com (formulaire Overwolf, validation sous quelques jours). Sans clé, la source CurseForge est simplement masquée.
+
+- En développement : `$env:CCLOSET_CF_KEY = '<clé>'` avant `npm start`.
+- Pour les releases : ajouter la clé dans le secret GitHub `CF_API_KEY` du dépôt. Le workflow l'écrit dans `src/core/cf-key.json` (ignoré par git) juste avant le build.

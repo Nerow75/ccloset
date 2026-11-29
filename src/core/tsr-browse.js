@@ -6,6 +6,7 @@
 // Le téléchargement reste sur le site : on ouvre la fiche dans le navigateur.
 
 const { TREE, classifyTsr } = require('./taxonomy');
+const { packsFromText } = require('./packs');
 
 const BASE = 'https://www.thesimsresource.com';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -40,7 +41,7 @@ function parseListing(html) {
       downloads: Number(o.downloads) || 0,
       date: Number(o.publishDate) * 1000 || 0,
       earlyAccess: !!Number(o.hasEarlyAccess),
-      packs: o.GamePacks || null
+      packs: packsFromText([o.description, o.notes].filter(Boolean).map(x => decode(String(x))).join('\n'))
     });
   }
   return out;

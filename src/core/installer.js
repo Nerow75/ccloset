@@ -138,12 +138,13 @@ function withTimeout(promise, ms) {
 
 /**
  * @param {string} filePath  fichier téléchargé
- * @param {object} ctx { paths, store, cacheDir, trash(p):Promise, settings, fetchPreview? }
+ * @param {object} ctx { paths, store, cacheDir, trash(p):Promise, settings, fetchPreview?, label? }
+ *   label : traduit un nom de catégorie pour le nom du dossier créé (identité par défaut)
  * @returns {Promise<{status:'installed'|'duplicate'|'ignored', item?:object, message:string}>}
  */
 async function installDownload(filePath, ctx) {
   const ext = extOf(filePath);
-  if (!RELEVANT_EXT.has(ext)) return { status: 'ignored', message: 'Type de fichier non concerné' };
+  if (!RELEVANT_EXT.has(ext)) return { status: 'ignored', reason: 'type', file: path.basename(filePath), message: 'Type de fichier non concerné' };
 
   const { paths, store, cacheDir } = ctx;
   const zone = readZoneInfo(filePath);
@@ -163,14 +164,14 @@ async function installDownload(filePath, ctx) {
     const modFiles = files.filter(f => MOD_EXT.has(extOf(f)));
     const trayFiles = files.filter(f => TRAY_EXT.has(extOf(f)));
     if (!modFiles.length && !trayFiles.length) {
-      return { status: 'ignored', message: 'Aucun contenu Sims 4 dans ' + path.basename(filePath) };
+      return { status: 'ignored', file: path.basename(filePath), message: 'Aucun contenu Sims 4 dans ' + path.basename(filePath) };
     }
 
     const hashes = modFiles.map(sha1);
     if (hashes.length && hashes.every(h => store.hasHash(h))) {
       if (ctx.settings.removeAfterInstall) await ctx.trash(filePath);
       const dup = store.items.find(i => (i.hashes || []).includes(hashes[0]));
-      return { status: 'duplicate', item: dup, message: `Déjà installé : ${dup ? dup.name : path.basename(filePath)}` };
+      return { status: 'duplicate', item: dup, file: path.basename(filePath), message: `Déjà installé : ${dup ? dup.name : path.basename(filePath)}` };
     }
 
     const preview = await withTimeout(previewPromise, 12000);
@@ -194,8 +195,9 @@ async function installDownload(filePath, ctx) {
     const installed = [];
     if (modFiles.length) {
       const sort = ctx.settings.sortByCategory !== false;
+      const label = ctx.label || (s => s);
       const parent = sort && !hasScript
-        ? path.join(paths.modsDir, category, ...(subcategory ? [sanitizeName(subcategory)] : []))
+        ? path.join(paths.modsDir, sanitizeName(label(category)), ...(subcategory ? [sanitizeName(label(subcategory))] : []))
         : paths.modsDir;
       const dirName = sanitizeName(sort && hasScript ? `[Script] ${name}` : name);
       fs.mkdirSync(parent, { recursive: true });
@@ -254,12 +256,13 @@ async function installDownload(filePath, ctx) {
       subcategory: subcategory || null,
       kind: modFiles.length ? 'mod' : 'tray',
       sourceUrl: (preview && preview.pageUrl) || zone.referrerUrl || null,
+      packs: preview && preview.packs ? preview.packs : undefined,
       preview: previewFile,
       originalName: path.basename(filePath),
       installedAt: Date.now()
     };
     store.addItem(item);
-    return { status: 'installed', item, message: `Installé : ${name}` };
+    return { status: 'installed', item, file: path.basename(filePath), message: `Installé : ${name}` };
   } finally {
     if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -274,7 +277,7 @@ function setEnabled(item, enabled, paths) {
   const from = path.join(fromBase, item.folder);
   const toParent = path.join(toBase, path.dirname(item.folder));
   fs.mkdirSync(toParent, { recursive: true });
-  const to = uniquePath(toParent, path.basename(item.folder), false);
+  const to = uniquePath(toParent, path.basename(item.folder), !!item.single);
   fs.renameSync(from, to);
   removeIfEmpty(path.dirname(from), fromBase);
   return path.relative(toBase, to);

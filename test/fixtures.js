@@ -17,7 +17,9 @@ function makePackage(seed, opts = {}) {
   }
   const resources = [
     { type: opts.type ?? 0x034aeecb, data: main, compress: !!opts.casName },
-    { type: 0x3c1af1f2, data: thumb, compress: true }
+    { type: 0x3c1af1f2, data: thumb, compress: true },
+    // opts.keys : ressources en plus [{ type, inst }], pour les tests de conflits
+    ...(opts.keys || []).map(k => ({ type: k.type, inst: k.inst, data: Buffer.from('r' + k.inst), compress: false }))
   ];
   const header = Buffer.alloc(96);
   header.write('DBPF', 0, 'ascii');
@@ -26,7 +28,7 @@ function makePackage(seed, opts = {}) {
   let pos = 96;
   const entries = resources.map(r => {
     const stored = r.compress ? zlib.deflateSync(r.data) : r.data;
-    const e = { type: r.type, offset: pos, size: stored.length, mem: r.data.length, comp: r.compress ? 0x5a42 : 0 };
+    const e = { type: r.type, inst: r.inst ?? seed, offset: pos, size: stored.length, mem: r.data.length, comp: r.compress ? 0x5a42 : 0 };
     blobs.push(stored); pos += stored.length;
     return e;
   });
@@ -37,7 +39,7 @@ function makePackage(seed, opts = {}) {
     index.writeUInt32LE(e.type, p); p += 4;
     index.writeUInt32LE(0, p); p += 4;
     index.writeUInt32LE(0, p); p += 4;
-    index.writeUInt32LE(seed, p); p += 4;
+    index.writeUInt32LE(e.inst, p); p += 4;
     index.writeUInt32LE(e.offset, p); p += 4;
     index.writeUInt32LE((e.size | 0x80000000) >>> 0, p); p += 4;
     index.writeUInt32LE(e.mem, p); p += 4;

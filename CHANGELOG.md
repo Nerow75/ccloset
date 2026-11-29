@@ -1,7 +1,26 @@
 # Historique des versions
 
-## Prochaine version
+## 2.0.0 (29/11/2026)
 
+- Doublons et conflits : CCloset compare le contenu des `.package`. Deux copies ou deux versions du même CC forment un groupe « Doublon » (bandeau, « Garder celui-ci » met les autres à la corbeille). Deux CC actifs qui modifient les mêmes éléments du jeu sont signalés « Conflit », avec un interrupteur pour chacun et « Ignorer ». Badges sur les cartes, détail dans Réglages › Entretien.
+- Après un patch : fenêtre « Mods de script » avec « Voir la page » pour chacun (recherche web si la page est inconnue) et un interrupteur. Les mods coupés à cause du patch sont retenus : un bandeau propose de vérifier leurs mises à jour, « Tout réactiver » les remet d'un coup.
+- Packs requis : lus sur la page du CC (section « Packs Needed » de Mod The Sims, description sur The Sims Resource) à l'installation, puis une fois en arrière-plan pour le CC déjà rangé. Badge « 2 packs » sur les cartes de la bibliothèque et de Trouver du CC, ou « Pack manquant » quand le dossier du jeu (registre, Steam, EA app) montre qu'il ne l'a pas.
+- Menu d'une carte : « Chercher sa page sur le web » quand la page d'origine est inconnue.
+- Reprise du CC déjà installé : CCloset repère le CC de ton dossier Mods qu'il ne connaît pas encore (bandeau, écran d'accueil, Réglages › Entretien) et crée une carte pour chacun. Au choix, il le range par catégorie (jeu fermé) ou le laisse en place. Un dossier de quelques fichiers qui vont ensemble devient un seul CC, les doublons exacts sont ignorés.
+- Cache du jeu : `localthumbcache.package` est vidé après chaque ajout, retrait ou désactivation de CC (dès que le jeu est fermé), et à la demande dans Réglages › Entretien. Réglage activé par défaut.
+- Visite guidée en 7 étapes : après l'écran d'accueil, une fois pour les utilisateurs existants, et à revoir dans les réglages. Flèches et Échap au clavier.
+- Trouver du CC : choix du site en haut de la page. **Mod The Sims** rejoint The Sims Resource, avec les mêmes rayons et sous-rayons (Nouveautés ou Populaires). **CurseForge** passe par son API officielle et n'apparaît que si l'installeur a été construit avec une clé (secret `CF_API_KEY`).
+- Aperçus Mod The Sims : titre nettoyé, créateur lu dans la page.
+- Assistant 50/50 (icône dans la barre latérale) : retrouve le CC qui pose problème en coupant les suspects en deux à chaque essai. À la fin : laisser le coupable désactivé, le mettre à la corbeille ou le réactiver ; le reste revient comme avant. « Arrêter » remet tout à tout moment.
+- Alerte après un patch du jeu : si la version de `GameVersion.txt` change et que des mods de script sont actifs, un bandeau (et une notification) propose de les désactiver.
+- Bibliothèque : tri (plus récents, plus anciens, nom, taille) et mode « Sélectionner » pour activer, désactiver ou supprimer plusieurs CC d'un coup (Ctrl A, Échap).
+- README réécrit.
+- Écran d'accueil au premier lancement : dossier du jeu, dossier surveillé, options du jeu (avec Activer) et téléchargements déjà présents (avec Les ranger), plus le choix de la langue.
+- Onglet Historique : tout ce qui a été rangé, supprimé ou refusé, par jour, gardé entre deux lancements (300 derniers). « Annuler » retire un CC rangé (fichiers à la corbeille). L'activité récente quitte les réglages.
+- Réglages : chemins tronqués au milieu, chemin complet au survol.
+- Version anglaise : langue de Windows par défaut, réglable dans Réglages › Langue. En anglais, les nouveaux dossiers de catégorie sont en anglais (`Mods/Hair/Female/`), le CC déjà rangé ne bouge pas.
+- Colonne latérale repliable en rail d'icônes (bouton à côté du nom), automatiquement sous 900 px de large, où elle s'ouvre par-dessus le contenu.
+- Cartes : la catégorie et le créateur passent sur deux lignes, la date n'est plus coupée.
 - Installeur assisté aux couleurs de CCloset (page d'accueil, page de fin avec « Lancer CCloset »), toujours installé pour l'utilisateur courant.
 - Dépôt renommé `Nerow75/ccloset`.
 - README pour les joueurs, FAQ, licence MIT, modèles de signalement.

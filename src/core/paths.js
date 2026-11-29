@@ -75,12 +75,17 @@ function ensureModsDir(simsDir) {
   return mods;
 }
 
-function layout(simsDir) {
+// Dossier des CC désactivés : celui qui existe déjà l'emporte (changer de langue ne doit pas
+// perdre les CC déjà désactivés), sinon le nom dans la langue de l'app.
+const DISABLED_NAMES = ['Mods désactivés', 'Disabled Mods'];
+
+function layout(simsDir, disabledName = DISABLED_NAMES[0]) {
+  const existing = DISABLED_NAMES.find(n => fs.existsSync(path.join(simsDir, n)));
   return {
     simsDir,
     modsDir: path.join(simsDir, 'Mods'),
     trayDir: path.join(simsDir, 'Tray'),
-    disabledDir: path.join(simsDir, 'Mods désactivés'),
+    disabledDir: path.join(simsDir, existing || disabledName),
     optionsIni: path.join(simsDir, 'Options.ini')
   };
 }

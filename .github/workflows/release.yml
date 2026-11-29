@@ -40,6 +40,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # Clé de l'API CurseForge (secret CF_API_KEY). Sans elle, la source CurseForge reste masquée.
+      - name: Clé CurseForge
+        shell: bash
+        run: node -e "const k=process.env.CF_API_KEY||''; if(k) require('fs').writeFileSync('src/core/cf-key.json', JSON.stringify({key:k})); console.log(k ? 'clé ajoutée' : 'pas de clé : CurseForge masqué')"
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+
       - name: Build et publication
         run: npm run release
         env:

@@ -4,6 +4,7 @@
 // donc que lorsque le jeu est fermé.
 
 const fs = require('fs');
+const path = require('path');
 const { execFile } = require('child_process');
 
 function readModOptions(optionsIni) {
@@ -43,4 +44,13 @@ function isGameRunning() {
   });
 }
 
-module.exports = { readModOptions, enableMods, isGameRunning };
+// Version du jeu, écrite par le jeu dans GameVersion.txt (quelques octets binaires puis
+// « 1.116.223.1030 »). Elle change à chaque patch.
+function readGameVersion(simsDir) {
+  try {
+    const m = fs.readFileSync(path.join(simsDir, 'GameVersion.txt'), 'latin1').match(/\d+\.\d+\.\d+\.\d+/);
+    return m ? m[0] : null;
+  } catch { return null; }
+}
+
+module.exports = { readGameVersion, readModOptions, enableMods, isGameRunning };

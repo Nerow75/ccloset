@@ -2,52 +2,62 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://www.thesimsresource.com; style-src 'self'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://www.thesimsresource.com https://*.modthesims2.com https://media.forgecdn.net; style-src 'self'; script-src 'self'">
   <title>CCloset</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Textes : data-i18n (contenu) et data-i18n-attr="attribut:clé;…", remplis par app.js depuis i18n.js -->
   <header class="topbar">
     <div class="brand">
       <span class="app-ico"><svg class="mark" viewBox="0 10.5 100 49.4" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"><path d="M44.2 19.2A5.8 5.8 0 1 1 50 25V30"/><path d="M28.5 46.13L9.6 55.26Q6 57 10 57H90Q94 57 90.4 55.26L71.5 46.13"/><path class="cc" d="M47.53 33.89A8.8 8.8 0 1 0 47.53 46.11"/><path class="cc" d="M65.13 33.89A8.8 8.8 0 1 0 65.13 46.11"/></g></svg></span>
       <h1>CCloset</h1>
+      <button class="btn icon side-toggle" id="btnSide" aria-expanded="true" aria-controls="sidebar">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></g></svg>
+      </button>
     </div>
     <label class="searchbox">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></g></svg>
-      <input type="search" id="search" placeholder="Rechercher dans ma bibliothèque" autocomplete="off" aria-label="Rechercher">
+      <input type="search" id="search" autocomplete="off" data-i18n-attr="aria-label:search.aria">
       <kbd>Ctrl K</kbd>
     </label>
   </header>
 
   <div class="shell">
-    <nav class="sidebar" aria-label="Navigation">
-      <div class="side-nav" role="tablist" id="tabs" aria-label="Vue">
-        <button role="tab" data-v="library" aria-selected="true">
+    <nav class="sidebar" id="sidebar" data-i18n-attr="aria-label:nav.aria">
+      <div class="side-nav" role="tablist" id="tabs" data-i18n-attr="aria-label:nav.view">
+        <button role="tab" data-v="library" aria-selected="true" data-i18n-attr="title:nav.library">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9 4.5v15"/></g></svg>
-          <span>Ma bibliothèque</span><span class="n" id="libCount"></span></button>
-        <button role="tab" data-v="browse" aria-selected="false">
+          <span class="lbl" data-i18n="nav.library"></span><span class="n" id="libCount"></span></button>
+        <button role="tab" data-v="browse" aria-selected="false" data-i18n-attr="title:nav.browse">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5 6 4.5h12l2 5"/><path d="M4 9.5h16v2a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0z"/><path d="M5.5 13.5v6h13v-6"/></g></svg>
-          <span>Trouver du CC</span></button>
+          <span class="lbl" data-i18n="nav.browse"></span></button>
+        <button role="tab" data-v="history" aria-selected="false" data-i18n-attr="title:nav.history">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/><path d="M12 8v4.2l2.8 1.8"/></g></svg>
+          <span class="lbl" data-i18n="nav.history"></span></button>
       </div>
 
       <div class="side-section">
-        <p class="side-label" id="sideLabel">Catégories</p>
-        <div class="side-list" id="libCats" aria-label="Catégories de ma bibliothèque"></div>
-        <div class="side-list" id="rayons" aria-label="Rayons" hidden></div>
+        <p class="side-label" id="sideLabel"></p>
+        <div class="side-list" id="libCats" data-i18n-attr="aria-label:side.libCats"></div>
+        <div class="side-list" id="rayons" data-i18n-attr="aria-label:side.rayons" hidden></div>
       </div>
 
       <div class="side-foot">
         <div class="watch" id="status"></div>
         <div class="side-tools">
-          <button class="btn icon" id="btnMods" aria-label="Ouvrir le dossier Mods" title="Ouvrir le dossier Mods">
+          <button class="btn icon" id="btnMods" data-i18n-attr="aria-label:tools.mods;title:tools.mods">
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></button>
-          <button class="btn icon" id="btnTsr" aria-label="Ouvrir The Sims Resource" title="Ouvrir The Sims Resource dans le navigateur">
+          <button class="btn icon" id="btnTsr" data-i18n-attr="aria-label:tools.tsr;title:tools.tsr">
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg></button>
-          <button class="btn icon" id="btnSettings" aria-label="Réglages" title="Réglages">
+          <button class="btn icon" id="btnFF" data-i18n-attr="aria-label:ff.tool;title:ff.tool">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg></button>
+          <button class="btn icon" id="btnSettings" data-i18n-attr="aria-label:tools.settings;title:tools.settings">
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
         </div>
       </div>
     </nav>
+    <div class="side-scrim" id="sideScrim" hidden></div>
 
     <div class="content" id="content">
       <div id="busy" class="busy" hidden><span class="spinner"></span><span id="busyText"></span></div>
@@ -56,30 +66,40 @@
       <main id="library">
         <div class="page-head" id="toolbar" hidden>
           <div>
-            <h2 id="libTitle">Ma bibliothèque</h2>
+            <h2 id="libTitle"></h2>
             <p class="count" id="count"></p>
           </div>
-          <div class="segmented" role="tablist" id="filter" aria-label="État">
-            <button role="tab" data-f="all" aria-selected="true">Tout</button>
-            <button role="tab" data-f="on" aria-selected="false">Actifs</button>
-            <button role="tab" data-f="off" aria-selected="false">Désactivés</button>
+          <div class="head-tools">
+            <select id="sort" class="select compact" data-i18n-attr="aria-label:sort.aria;title:sort.aria">
+              <option value="recent" data-i18n="sort.recent"></option>
+              <option value="oldest" data-i18n="sort.oldest"></option>
+              <option value="name" data-i18n="sort.name"></option>
+              <option value="size" data-i18n="sort.size"></option>
+            </select>
+            <div class="segmented" role="tablist" id="filter" data-i18n-attr="aria-label:filter.aria">
+              <button role="tab" data-f="all" aria-selected="true" data-i18n="all"></button>
+              <button role="tab" data-f="on" aria-selected="false" data-i18n="filter.on"></button>
+              <button role="tab" data-f="off" aria-selected="false" data-i18n="filter.off"></button>
+            </div>
+            <button class="btn" id="btnSelect" aria-pressed="false" data-i18n="sel.start"></button>
           </div>
         </div>
-        <div class="chips" id="libSubs" role="tablist" aria-label="Sous-catégories"></div>
+        <div class="chips" id="libSubs" role="tablist" data-i18n-attr="aria-label:subs.aria"></div>
 
         <section id="grid" class="grid" aria-live="polite"></section>
+        <div class="selbar" id="selBar" role="toolbar" data-i18n-attr="aria-label:sel.aria" hidden></div>
 
         <section id="empty" class="empty" hidden>
           <div class="empty-mark"><svg class="mark" viewBox="0 10.5 100 49.4" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M44.2 19.2A5.8 5.8 0 1 1 50 25V30"/><path d="M28.5 46.13L9.6 55.26Q6 57 10 57H90Q94 57 90.4 55.26L71.5 46.13"/><path class="cc" d="M47.53 33.89A8.8 8.8 0 1 0 47.53 46.11"/><path class="cc" d="M65.13 33.89A8.8 8.8 0 1 0 65.13 46.11"/></g></svg></div>
-          <h2>Rien d'installé pour l'instant</h2>
-          <p>Laisse l'app ouverte (ou dans la zone de notification) et télécharge comme d'habitude.</p>
+          <h2 data-i18n="empty.title"></h2>
+          <p data-i18n="empty.text"></p>
           <ol class="steps">
-            <li><span>1</span><div><strong>Va sur The Sims Resource</strong><small>ou n'importe quel site de CC</small></div></li>
-            <li><span>2</span><div><strong>Clique sur Télécharger</strong><small>.package, .ts4script, .zip, .rar ou .7z</small></div></li>
-            <li><span>3</span><div><strong>C'est rangé</strong><small>dans Mods, avec son aperçu ici</small></div></li>
+            <li><span>1</span><div><strong data-i18n="empty.s1"></strong><small data-i18n="empty.s1b"></small></div></li>
+            <li><span>2</span><div><strong data-i18n="empty.s2"></strong><small>.package, .ts4script, .zip, .rar, .7z</small></div></li>
+            <li><span>3</span><div><strong data-i18n="empty.s3"></strong><small data-i18n="empty.s3b"></small></div></li>
           </ol>
-          <p class="hint">Tu peux aussi glisser-déposer des fichiers dans cette fenêtre.</p>
-          <p class="hint"><button class="btn small" id="btnGoBrowse">Trouver du CC par catégorie</button></p>
+          <p class="hint" data-i18n="empty.drop"></p>
+          <p class="hint"><button class="btn small" id="btnGoBrowse" data-i18n="empty.browse"></button></p>
         </section>
       </main>
 
@@ -87,73 +107,134 @@
         <div class="page-head">
           <div>
             <h2 id="browseTitle"></h2>
-            <p class="count">Clique sur un CC pour ouvrir sa page sur TSR. Télécharge-le là-bas : il sera rangé tout seul.</p>
+            <p class="count" id="browseHint"></p>
           </div>
-          <div class="segmented" role="tablist" id="order" aria-label="Ordre">
-            <button role="tab" data-o="new" aria-selected="true">Nouveautés</button>
-            <button role="tab" data-o="popular" aria-selected="false">Populaires</button>
+          <div class="head-tools">
+            <div class="segmented" role="tablist" id="source" data-i18n-attr="aria-label:browse.source" hidden></div>
+            <div class="segmented" role="tablist" id="order" data-i18n-attr="aria-label:order.aria">
+              <button role="tab" data-o="new" aria-selected="true" data-i18n="order.new"></button>
+              <button role="tab" data-o="popular" aria-selected="false" data-i18n="order.popular"></button>
+            </div>
           </div>
         </div>
-        <div class="chips" id="subs" role="tablist" aria-label="Sous-catégories"></div>
+        <div class="chips" id="subs" role="tablist" data-i18n-attr="aria-label:subs.aria"></div>
         <section id="tsrGrid" class="grid" aria-live="polite"></section>
         <div class="browse-foot">
-          <button class="btn" id="btnMore" hidden>Voir plus</button>
+          <button class="btn" id="btnMore" hidden></button>
           <p class="count" id="browseStatus"></p>
         </div>
+      </main>
+
+      <main id="history" hidden>
+        <div class="page-head">
+          <div>
+            <h2 data-i18n="hist.title"></h2>
+            <p class="count" id="histCount"></p>
+          </div>
+        </div>
+        <div id="histList" class="hist" aria-live="polite"></div>
       </main>
     </div>
   </div>
 
-  <aside id="settings" class="drawer" hidden aria-label="Réglages">
+  <aside id="settings" class="drawer" hidden data-i18n-attr="aria-label:settings.title">
     <div class="drawer-head">
-      <h2>Réglages</h2>
-      <button class="btn icon" id="btnCloseSettings" aria-label="Fermer">
+      <h2 data-i18n="settings.title"></h2>
+      <button class="btn icon" id="btnCloseSettings" data-i18n-attr="aria-label:close">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </div>
     <div class="drawer-body">
       <section class="field">
-        <h3>Dossier du jeu</h3>
+        <h3 data-i18n="set.game"></h3>
         <div id="simsDirs" class="radio-list"></div>
-        <button class="btn small" id="btnPickSims">Choisir un autre dossier…</button>
+        <button class="btn small" id="btnPickSims" data-i18n="set.pickSims"></button>
       </section>
       <section class="field">
-        <h3>Dossier surveillé</h3>
+        <h3 data-i18n="set.watched"></h3>
         <p class="path" id="dlPath"></p>
         <div class="row">
-          <button class="btn small" id="btnPickDl">Changer…</button>
-          <button class="btn small ghost" id="btnOpenDl">Ouvrir</button>
+          <button class="btn small" id="btnPickDl" data-i18n="set.change"></button>
+          <button class="btn small ghost" id="btnOpenDl" data-i18n="set.open"></button>
         </div>
       </section>
       <section class="field">
-        <h3>Comportement</h3>
-        <label class="check"><input type="checkbox" data-s="openAtLogin"><span>Lancer au démarrage de Windows</span></label>
-        <label class="check"><input type="checkbox" data-s="keepInTray"><span>Continuer en arrière-plan quand je ferme la fenêtre</span></label>
-        <label class="check"><input type="checkbox" data-s="sortByCategory"><span>Ranger par catégorie (Cheveux, Vêtements, Meubles et objets…)</span></label>
-        <label class="check"><input type="checkbox" data-s="removeAfterInstall"><span>Mettre les archives à la corbeille une fois installées</span></label>
-        <label class="check"><input type="checkbox" data-s="notifications"><span>Notification à chaque installation</span></label>
+        <h3 data-i18n="set.behavior"></h3>
+        <label class="check"><input type="checkbox" data-s="openAtLogin"><span data-i18n="set.openAtLogin"></span></label>
+        <label class="check"><input type="checkbox" data-s="keepInTray"><span data-i18n="set.keepInTray"></span></label>
+        <label class="check"><input type="checkbox" data-s="sortByCategory"><span data-i18n="set.sortByCategory"></span></label>
+        <label class="check"><input type="checkbox" data-s="removeAfterInstall"><span data-i18n="set.removeAfterInstall"></span></label>
+        <label class="check"><input type="checkbox" data-s="notifications"><span data-i18n="set.notifications"></span></label>
       </section>
       <section class="field">
-        <h3>Mise à jour et aide</h3>
+        <h3 data-i18n="set.upkeep"></h3>
+        <label class="check"><input type="checkbox" data-s="clearCache"><span data-i18n="set.clearCache"></span></label>
+        <p class="field-note" id="adoptLine"></p>
+        <p class="field-note" id="healthLine"></p>
+        <p class="field-note" id="packsLine"></p>
+        <div class="row wrap">
+          <button class="btn small" id="btnClearCache" data-i18n="set.clearNow"></button>
+          <button class="btn small" id="btnAdopt" data-i18n="set.adopt"></button>
+          <button class="btn small" id="btnHealth" data-i18n="set.health"></button>
+          <button class="btn small" id="btnScripts" data-i18n="set.scripts"></button>
+          <button class="btn small ghost" id="btnTour" data-i18n="set.tour"></button>
+        </div>
+      </section>
+      <section class="field">
+        <h3><label for="language" data-i18n="set.language"></label></h3>
+        <select id="language" class="select">
+          <option value="auto" data-i18n="lang.auto"></option>
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+      </section>
+      <section class="field">
+        <h3 data-i18n="set.help"></h3>
         <p class="update-line" id="updateLine"></p>
         <div class="row">
-          <button class="btn small" id="btnCheckUpdate">Rechercher une mise à jour</button>
-          <button class="btn small" id="btnDiag" title="Copie l'état de ton installation et le journal, sans ton nom d'utilisateur, pour le coller dans un message">Copier le diagnostic</button>
-          <button class="btn small ghost" id="btnLogs">Ouvrir le journal</button>
+          <button class="btn small" id="btnCheckUpdate"></button>
+          <button class="btn small" id="btnDiag" data-i18n="set.diag" data-i18n-attr="title:set.diagTitle"></button>
+          <button class="btn small ghost" id="btnLogs" data-i18n="set.logs"></button>
         </div>
-      </section>
-      <section class="field">
-        <h3>Activité récente</h3>
-        <ul id="activity" class="activity"></ul>
       </section>
       <p class="version" id="version"></p>
     </div>
   </aside>
   <div id="scrim" class="scrim" hidden></div>
 
-  <div id="drop" class="drop" hidden><div>Lâche les fichiers pour les installer</div></div>
+  <!-- Premier lancement : ce qui a été détecté, et les téléchargements déjà présents -->
+  <div id="onboard" class="onboard" hidden>
+    <div class="ob-card" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+      <div class="empty-mark"><svg class="mark" viewBox="0 10.5 100 49.4" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M44.2 19.2A5.8 5.8 0 1 1 50 25V30"/><path d="M28.5 46.13L9.6 55.26Q6 57 10 57H90Q94 57 90.4 55.26L71.5 46.13"/><path class="cc" d="M47.53 33.89A8.8 8.8 0 1 0 47.53 46.11"/><path class="cc" d="M65.13 33.89A8.8 8.8 0 1 0 65.13 46.11"/></g></svg></div>
+      <h2 id="obTitle" data-i18n="ob.title"></h2>
+      <p class="ob-lede" data-i18n="ob.lede"></p>
+      <ul class="ob-rows" id="obRows"></ul>
+      <div class="ob-foot">
+        <select id="obLang" class="select" data-i18n-attr="aria-label:set.language">
+          <option value="auto" data-i18n="lang.auto"></option>
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+        <button class="btn primary" id="btnObGo" data-i18n="ob.go"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assistant 50/50 : présentation, puis résultat (les étapes passent par un bandeau) -->
+  <div id="ffModal" class="onboard" hidden>
+    <div class="ob-card ff-card" role="dialog" aria-modal="true" aria-labelledby="ffTitle" id="ffCard"></div>
+  </div>
+
+  <!-- Visite guidée : un halo sur la zone présentée, une bulle d'explication -->
+  <div id="tour" class="tour" hidden>
+    <div class="tour-spot" id="tourSpot"></div>
+    <div class="tour-tip" id="tourTip" role="dialog" aria-modal="true" aria-labelledby="tourTitle"></div>
+  </div>
+
+  <div id="drop" class="drop" hidden><div data-i18n="drop"></div></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

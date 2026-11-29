@@ -64,7 +64,12 @@ Titres et nom de l'app en **Outfit** 500/600 (police de la marque, embarquée da
 - Disposition : barre du haut (48 px) + colonne latérale (224 px) + contenu ; seul le contenu défile. Fond `--chrome` (`#f3eef2` / `#0e0c10`) pour la barre et la colonne, `--bg` pour le contenu.
 - Barre du haut = barre de titre Windows (`titleBarStyle: 'hidden'` + `titleBarOverlay` aux couleurs du thème) : icône d'app miniature et nom en Outfit au-dessus de la colonne, recherche centrée (Ctrl K, Échap pour effacer). Elle sert de poignée de déplacement.
 - Colonne : les deux vues (Ma bibliothèque avec son nombre de CC, Trouver du CC), puis les catégories de la bibliothèque avec leur compte ou les rayons TSR, puis en pied l'état de la surveillance (passe en encart orange avec bouton quand le jeu bloque le CC ou que le dossier du jeu manque) et trois raccourcis : dossier Mods, TSR, réglages.
+- Colonne repliable : le bouton à droite du nom la réduit en rail de 58 px (icônes des vues, pastille de surveillance, orange en cas d'alerte, et raccourcis). Sous 900 px elle est toujours en rail et le bouton l'ouvre par-dessus le contenu, avec un voile.
+- Cartes : nom sur deux lignes max, puis la catégorie, puis « créateur · date » où seule la partie créateur s'abrège.
 - Contenu : en-tête (titre de la catégorie, nombre de CC, filtre Tout / Actifs / Désactivés ou Nouveautés / Populaires), sous-catégories en pastilles avec compte, puis la grille.
+- Historique : une vue de la colonne, groupée par jour (« Aujourd'hui », « Hier », puis la date), une liste par jour dans une carte ; chaque ligne : vignette ou icône d'état 44 px, nom et destination, heure, puis Ouvrir le dossier et Annuler.
+- Premier lancement : carte centrée de 580 px sur voile, cintre, titre, puis une ligne par élément détecté (pastille rose cochée ou orange « ! », texte, action à droite), langue et « C'est parti » en pied.
+- Chemins : tronqués au milieu (début abrégé, deux derniers dossiers lisibles), chemin complet au survol.
 - Voile de tiroir `--scrim`.
 
 ## Détails navigateur

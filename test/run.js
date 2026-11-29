@@ -220,6 +220,67 @@ async function test(name, fn) {
     store.removeItem(r.item.id);
   });
 
+  await test('en anglais, les nouveaux dossiers de catégorie sont traduits', async () => {
+    const I18N = require('../src/renderer/i18n');
+    const en = I18N.create('en');
+    const f = path.join(dl, 'TSR_rebel_heart_en.package');
+    fs.writeFileSync(f, makePackage(71));
+    fs.writeFileSync(f + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://www.thesimsresource.com/downloads/download/itemId/1798232/\r\n');
+    const r = await installDownload(f, { ...ctx, label: en.label });
+    assert.strictEqual(r.status, 'installed', r.message);
+    assert.strictEqual(r.item.category, 'Vêtements', 'la catégorie stockée reste l\'identifiant français');
+    assert.ok(fs.existsSync(path.join(paths.modsDir, 'Clothing', 'Female', 'Rebel Heart Set', 'TSR_rebel_heart_en.package')));
+    fs.rmSync(path.join(paths.modsDir, 'Clothing'), { recursive: true, force: true });
+    store.removeItem(r.item.id);
+  });
+
+  await test('les textes existent dans les deux langues, le dossier désactivé existant est gardé', () => {
+    const I18N = require('../src/renderer/i18n');
+    // Chaque clé (minuscule en tête, contrairement aux catégories) apparaît une fois en fr et une fois en en.
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
+    const seen = {};
+    for (const m of src.matchAll(/^\s+'([a-z][a-zA-Z0-9.]*)':/gm)) seen[m[1]] = (seen[m[1]] || 0) + 1;
+    assert.deepStrictEqual(Object.keys(seen).filter(k => seen[k] !== 2), []);
+    assert.ok(Object.keys(seen).length > 100);
+    assert.strictEqual(I18N.pick('auto', 'fr-CA'), 'fr');
+    assert.strictEqual(I18N.pick('auto', 'en-GB'), 'en');
+    assert.strictEqual(I18N.pick('fr', 'en-US'), 'fr');
+    fs.mkdirSync(path.join(simsDir, 'Mods désactivés'), { recursive: true });
+    assert.ok(layout(simsDir, 'Disabled Mods').disabledDir.endsWith('Mods désactivés'));
+  });
+
+  await test('assistant 50/50 : trouve le coupable en log2(n) essais, puis remet tout', () => {
+    const FF = require('../src/core/fiftyfifty');
+    // 37 CC activés, 3 déjà désactivés par le joueur, 1 sans dossier (Tray seul)
+    const items = Array.from({ length: 40 }, (_, k) => ({ id: 'c' + k, folder: 'F' + k, enabled: k >= 3 }));
+    items.push({ id: 'tray', folder: null, enabled: true });
+    for (const culprit of ['c3', 'c20', 'c39']) {
+      let ff = FF.start(items);
+      assert.strictEqual(ff.total, 37);
+      let guard = 0;
+      while (!ff.culprit && guard++ < 20) {
+        const want = FF.desired(ff);
+        assert.ok(!want.c0 && !want.c1 && !want.c2, 'les CC déjà désactivés restent désactivés');
+        ff = FF.answer(ff, want[culprit]); // le problème n'existe que si le coupable est activé
+      }
+      assert.strictEqual(ff.culprit, culprit);
+      assert.ok(ff.step <= FF.estimate(37), `${ff.step} essais pour 37 CC`);
+      const kept = FF.desired(FF.finish(ff, 'keepOff'));
+      assert.strictEqual(kept[culprit], false);
+      assert.strictEqual(Object.values(kept).filter(v => !v).length, 4, 'seul le coupable change');
+      const back = FF.desired(FF.finish(ff, 'cancel'));
+      assert.deepStrictEqual(back, Object.fromEntries(items.filter(i => i.folder).map(i => [i.id, i.enabled])));
+      assert.ok(!('tray' in back), 'un CC sans dossier ne bouge jamais');
+    }
+  });
+
+  await test('lit la version du jeu dans GameVersion.txt', () => {
+    const { readGameVersion } = require('../src/core/options');
+    assert.strictEqual(readGameVersion(simsDir), null);
+    fs.writeFileSync(path.join(simsDir, 'GameVersion.txt'), Buffer.concat([Buffer.from([14, 0, 0, 0]), Buffer.from('1.116.223.1030')]));
+    assert.strictEqual(readGameVersion(simsDir), '1.116.223.1030');
+  });
+
   await test('ignore une archive sans contenu Sims', async () => {
     const AdmZip = require('adm-zip');
     const zip = new AdmZip(); zip.addFile('photo.jpg', Buffer.alloc(10));
@@ -245,6 +306,129 @@ async function test(name, fn) {
   await test('la bibliothèque est persistée', () => {
     const again = new Store(path.join(root, 'app', 'library.json'), {});
     assert.strictEqual(again.items.length, 4);
+  });
+
+  await test('repère le CC déjà installé et le regroupe sans se tromper', () => {
+    const { scanUnmanaged } = require('../src/core/adopt');
+    const sd = path.join(root, 'Adopt', 'Les Sims 4');
+    const ap = layout(sd);
+    const put = (rel, seed = 1) => { const f = path.join(ap.modsDir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, makePackage(seed)); return f; };
+    put('robe_libre.package', 1);
+    put('Mon Set/monset_haut.package', 2); put('Mon Set/monset_bas.package', 3);
+    put('Vrac/robe.package', 4); put('Vrac/canape.package', 5);
+    fs.writeFileSync(path.join(ap.modsDir, 'Mon Set', 'lisez-moi.txt'), 'merci');
+    for (let i = 0; i < 10; i++) put(`Cheveux/coiffure_${i}.package`, 10 + i);
+    put('Parent/a.package', 30); put('Parent/Enfant/b.package', 31);
+    put('Suivi/deja.package', 40);
+    const units = scanUnmanaged(ap, [{ folder: 'Suivi', enabled: true }]);
+    const rels = units.map(u => u.rel).sort();
+    assert.ok(rels.includes('robe_libre.package'), 'fichier posé à la racine');
+    assert.ok(rels.includes('Mon Set'), 'petit dossier = un CC');
+    assert.strictEqual(units.find(u => u.rel === 'Mon Set').files.length, 2);
+    assert.strictEqual(units.filter(u => u.rel.startsWith('Cheveux')).length, 10, 'gros dossier = un CC par fichier');
+    assert.ok(rels.includes(path.join('Parent', 'Enfant')), 'sous-dossier groupé');
+    assert.ok(rels.includes(path.join('Parent', 'a.package')), 'dossier parent jamais groupé');
+    assert.ok(!rels.some(r => r.startsWith('Suivi')), 'CC déjà suivi exclu');
+    assert.ok(rels.includes(path.join('Vrac', 'robe.package')), 'fichiers sans rapport : un CC chacun');
+    assert.strictEqual(units.length, 1 + 1 + 2 + 10 + 2);
+  });
+
+  await test('reprend le CC existant : rangé, laissé en place, doublons ignorés', async () => {
+    const { scanUnmanaged, adoptUnits } = require('../src/core/adopt');
+    const sd = path.join(root, 'Adopt', 'Les Sims 4');
+    const ap = layout(sd);
+    const st = new Store(path.join(root, 'Adopt', 'library.json'), {});
+    st.data.items.push({ id: 'x', folder: 'Suivi', enabled: true, hashes: [], files: [] });
+    const actx = { paths: ap, store: st, cacheDir: path.join(root, 'Adopt', 'previews') };
+    // Un doublon exact d'un CC déjà connu : pas de deuxième carte.
+    const crypto = require('crypto');
+    st.data.items[0].hashes = [crypto.createHash('sha1').update(fs.readFileSync(path.join(ap.modsDir, 'Suivi', 'deja.package'))).digest('hex')];
+    fs.writeFileSync(path.join(ap.modsDir, 'copie.package'), fs.readFileSync(path.join(ap.modsDir, 'Suivi', 'deja.package')));
+
+    const all = scanUnmanaged(ap, st.items);
+    const keep = all.filter(u => u.rel.startsWith('Cheveux'));
+    let r = await adoptUnits(keep, { ...actx, sort: false });
+    assert.deepStrictEqual(r, { added: 10, skipped: 0, moved: 0, failed: 0 });
+    const hair = st.items.find(i => i.folder === path.join('Cheveux', 'coiffure_0.package'));
+    assert.ok(hair && hair.single && hair.adopted && hair.preview, 'carte d\'un seul fichier, avec aperçu');
+    assert.strictEqual(itemDir(hair, ap), path.join(ap.modsDir, 'Cheveux', 'coiffure_0.package'));
+
+    // Désactiver puis réactiver un CC d'un seul fichier.
+    let folder = setEnabled(hair, false, ap);
+    assert.ok(fs.existsSync(path.join(ap.disabledDir, folder)) && fs.statSync(path.join(ap.disabledDir, folder)).isFile());
+    Object.assign(hair, { enabled: false, folder });
+    folder = setEnabled(hair, true, ap);
+    Object.assign(hair, { enabled: true, folder });
+    assert.ok(fs.statSync(path.join(ap.modsDir, folder)).isFile());
+
+    const rest = scanUnmanaged(ap, st.items);
+    assert.ok(!rest.some(u => u.rel.startsWith('Cheveux')), 'déjà repris, plus listé');
+    r = await adoptUnits(rest, { ...actx, sort: true });
+    assert.strictEqual(r.skipped, 1, 'la copie est ignorée');
+    assert.strictEqual(r.failed, 0);
+    assert.strictEqual(r.added, rest.length - 1);
+    assert.strictEqual(r.moved, r.added);
+    const set = st.items.find(i => i.name === 'Mon Set');
+    assert.ok(set && !set.single && set.folder !== 'Mon Set', 'set rangé dans une catégorie');
+    assert.ok(fs.existsSync(path.join(ap.modsDir, set.folder, 'monset_haut.package')));
+    assert.ok(fs.existsSync(path.join(ap.modsDir, set.folder, 'lisez-moi.txt')), 'le readme suit le CC');
+    assert.ok(!fs.existsSync(path.join(ap.modsDir, 'Mon Set')), 'ancien dossier supprimé');
+    assert.ok(!fs.existsSync(path.join(ap.modsDir, 'Parent')), 'dossiers vidés supprimés');
+    assert.ok(fs.existsSync(path.join(ap.modsDir, 'copie.package')), 'la copie reste en place');
+    assert.strictEqual(scanUnmanaged(ap, st.items).length, 1, 'seule la copie reste non suivie');
+  });
+
+await test('doublons et conflits : copie exacte, deux versions, ressource remplacée deux fois', async () => {
+    const { scanHealth } = require('../src/core/health');
+    const sd = path.join(root, 'Health', 'Les Sims 4');
+    const hp = layout(sd);
+    const TUNING = 0x62e94d38;
+    const mk = (id, folder, seed, keys, extra = {}) => {
+      const dir = path.join(hp.modsDir, folder);
+      fs.mkdirSync(dir, { recursive: true });
+      const buf = makePackage(seed, { keys });
+      fs.writeFileSync(path.join(dir, 'a.package'), buf);
+      return { id, folder, enabled: true, files: ['a.package'], hashes: [require('crypto').createHash('sha1').update(buf).digest('hex')], installedAt: seed, ...extra };
+    };
+    const many = n => Array.from({ length: n }, (_, i) => ({ type: TUNING, inst: 1000 + i }));
+    const items = [
+      mk('a', 'A', 1, many(10)),
+      mk('a2', 'A copie', 1, many(10)),                                    // même fichier
+      mk('v1', 'V1', 2, [...many(9), { type: TUNING, inst: 5000 }]),        // autre version de A
+      mk('m1', 'Mod 1', 3, [{ type: TUNING, inst: 7 }, { type: TUNING, inst: 8 }]),
+      mk('m2', 'Mod 2', 4, [{ type: TUNING, inst: 7 }, { type: TUNING, inst: 9 }, { type: TUNING, inst: 10 }]),
+      mk('off', 'Coupé', 5, [{ type: TUNING, inst: 9 }], { enabled: false }),
+      mk('ok', 'Seul', 6, [{ type: TUNING, inst: 42 }])
+    ];
+    // Le CC désactivé est rangé dans le dossier des désactivés.
+    fs.mkdirSync(hp.disabledDir, { recursive: true });
+    fs.renameSync(path.join(hp.modsDir, 'Coupé'), path.join(hp.disabledDir, 'Coupé'));
+    const cache = new Map();
+    const r = await scanHealth(items, hp, cache);
+    assert.strictEqual(r.dupes.length, 1);
+    assert.deepStrictEqual([...r.dupes[0].ids].sort(), ['a', 'a2', 'v1']);
+    assert.strictEqual(r.dupes[0].exact, false, 'une version différente dans le groupe');
+    assert.strictEqual(r.dupes[0].ids[0], 'v1', 'le plus récent en premier');
+    assert.strictEqual(r.conflicts.length, 1);
+    assert.deepStrictEqual([...r.conflicts[0].ids].sort(), ['m1', 'm2'], 'le CC désactivé ne compte pas');
+    assert.ok(cache.size >= 7, 'index gardés en cache');
+    const again = await scanHealth(items.filter(i => i.id !== 'm2'), hp, cache);
+    assert.strictEqual(again.conflicts.length, 0);
+  });
+
+  await test('packs requis : Mod The Sims, description TSR, packs installés', () => {
+    const P = require('../src/core/packs');
+    const mts = '<div class="message-header bold">Packs Needed</div><div><img alt="Get to Work" /><img alt="Cats and Dogs" /><img alt="Sims 4" /><img alt="Crystal Creations Kit" /></div></section>';
+    assert.deepStrictEqual(P.packsFromPage(mts, 'https://modthesims.info/d/1/x.html'), ['EP01', 'EP04', 'Crystal Creations Kit']);
+    assert.deepStrictEqual(P.packsFromPage('<p>rien</p>', 'https://modthesims.info/d/1/x.html'), []);
+    const item = JSON.stringify({ ID: 42, description: 'Packs used:\r\nSeasons\r\nSpa Day Game Pack' }).replace(/"/g, '&quot;');
+    assert.deepStrictEqual(P.packsFromPage('<div data-item="' + item + '"></div>', 'https://www.thesimsresource.com/downloads/details/category/x/title/y/id/42/'), ['EP05', 'GP02']);
+    assert.deepStrictEqual(P.packsFromText('Happy seasons greetings, a cozy rug for your sims.'), [], 'pas de faux positif');
+    assert.deepStrictEqual(P.packsFromText('Requires EP03 and the Werewolves pack'), ['EP03', 'GP12']);
+    assert.strictEqual(P.packsFromPage('<p></p>', 'https://example.com/'), null);
+    const game = path.join(root, 'Game4');
+    for (const d of ['Game', 'EP01', 'GP02', 'Data', 'sp12']) fs.mkdirSync(path.join(game, d), { recursive: true });
+    assert.deepStrictEqual(P.packsIn(game), ['EP01', 'GP02', 'SP12']);
   });
 
   fs.rmSync(root, { recursive: true, force: true });
