@@ -14,9 +14,9 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -31,6 +31,14 @@ jobs:
 
       - run: npm ci
       - run: npm test
+
+      # Créer le brouillon avant le build : sinon electron-builder envoie les fichiers
+      # en parallèle et peut créer deux brouillons pour le même tag.
+      - name: Créer la release brouillon
+        shell: bash
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Rangeur CC ${GITHUB_REF_NAME#v}" --notes ""
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build et publication
         run: npm run release

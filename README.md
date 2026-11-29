@@ -31,7 +31,7 @@ npm run dist       # génère dist\Rangeur-CC-Setup-x.y.z.exe (sans publier)
 ### Publier une version
 
 1. Monter `version` dans `package.json`, committer.
-2. `git tag v1.3.0` puis `git push --follow-tags`.
+2. `git push` puis `git tag v1.3.0` et `git push origin v1.3.0`.
 3. L'action GitHub « Release » lance les tests, construit l'installeur et crée une release **brouillon** avec le `.exe`, le `.blockmap` et `latest.yml`.
 4. Écrire les notes sur GitHub et publier le brouillon : les apps installées la téléchargent seules (vérification au démarrage puis toutes les 6 h) et l'installent au redémarrage.
 
