@@ -100,6 +100,17 @@ function renderBanners(d) {
       actions: [{ label: 'Activer', primary: true, onClick: () => run(cc.enableModsInGame, 'Option activée : relance le jeu pour en profiter.') }]
     }));
   }
+  const u = d.update;
+  if (u && u.status === 'ready' && state.updateDismissed !== u.version) {
+    box.append(banner({
+      title: `La version ${u.version} est prête.`,
+      text: 'Redémarre l\'app pour l\'installer, ça prend quelques secondes. Sinon, elle s\'installera la prochaine fois que tu quitteras Rangeur CC.',
+      actions: [
+        { label: 'Redémarrer', primary: true, onClick: () => run(cc.installUpdate) },
+        { label: 'Plus tard', onClick: () => { state.updateDismissed = u.version; render(); } }
+      ]
+    }));
+  }
   if (d.waitingDownloads > 0 && !state.bulkOffered) {
     const n = d.waitingDownloads;
     box.append(banner({
@@ -355,6 +366,31 @@ function renderSettings(d) {
     el('span', { class: a.status === 'error' ? 'error' : '' }, a.message))));
   if (!d.activity.length) act.append(el('li', { class: 'empty-line' }, 'Rien depuis l\'ouverture de l\'app.'));
   $('#version').textContent = `Rangeur CC ${d.version}`;
+  renderUpdateLine(d);
+}
+
+function updateText(u, version) {
+  switch (u && u.status) {
+    case 'dev': return 'Mises à jour désactivées en mode développement.';
+    case 'checking': return 'Recherche d\'une mise à jour…';
+    case 'downloading': return `Téléchargement de la version ${u.version}… ${u.percent || 0} %`;
+    case 'ready': return `Version ${u.version} prête : redémarre l'app pour l'installer.`;
+    case 'none': return `Tu as la dernière version (${version}).`;
+    case 'error': return u.error;
+    default: return `Version ${version}.`;
+  }
+}
+
+function renderUpdateLine(d) {
+  const u = d.update;
+  const line = $('#updateLine');
+  line.textContent = updateText(u, d.version);
+  line.classList.toggle('ready', !!u && u.status === 'ready');
+  const btn = $('#btnCheckUpdate');
+  const ready = u && u.status === 'ready';
+  btn.textContent = ready ? 'Redémarrer et installer' : 'Rechercher une mise à jour';
+  btn.classList.toggle('primary', !!ready);
+  btn.disabled = !u || ['dev', 'checking', 'downloading'].includes(u.status);
 }
 
 function openSettings(open) {
@@ -379,6 +415,9 @@ $('#scrim').onclick = () => openSettings(false);
 $('#btnPickSims').onclick = () => run(cc.pickSimsDir);
 $('#btnPickDl').onclick = () => run(cc.pickDownloadsDir);
 $('#btnOpenDl').onclick = () => run(cc.openDownloads);
+$('#btnCheckUpdate').onclick = () => run(state.data.update && state.data.update.status === 'ready' ? cc.installUpdate : cc.checkUpdate);
+$('#btnDiag').onclick = () => run(cc.copyDiagnostic, 'Diagnostic copié : colle-le dans ton message.');
+$('#btnLogs').onclick = () => run(cc.openLogs);
 for (const box of document.querySelectorAll('[data-s]')) {
   box.onchange = () => run(async () => { await cc.setSettings({ [box.dataset.s]: box.checked }); await refresh(); });
 }
@@ -425,6 +464,12 @@ cc.onActivity(a => {
     const fresh = state.data.items.find(i => i.id === a.itemId) || item;
     toast(a.message, { image: fresh && fresh.previewUrl });
   }, 150);
+});
+cc.onUpdate(u => {
+  if (!state.data) return;
+  state.data.update = u;
+  renderBanners(state.data);
+  if (!$('#settings').hidden) renderUpdateLine(state.data);
 });
 window.addEventListener('focus', refresh);
 

@@ -25,8 +25,17 @@ Elle ne contourne rien sur TSR : on télécharge normalement depuis le site, l'a
 npm install
 npm start          # lance l'app
 npm test           # tests du circuit d'installation (sans Electron)
-npm run dist       # génère dist\Rangeur CC Setup x.y.z.exe
+npm run dist       # génère dist\Rangeur-CC-Setup-x.y.z.exe (sans publier)
 ```
+
+### Publier une version
+
+1. Monter `version` dans `package.json`, committer.
+2. `git tag v1.3.0` puis `git push --follow-tags`.
+3. L'action GitHub « Release » lance les tests, construit l'installeur et crée une release **brouillon** avec le `.exe`, le `.blockmap` et `latest.yml`.
+4. Écrire les notes sur GitHub et publier le brouillon : les apps installées la téléchargent seules (vérification au démarrage puis toutes les 6 h) et l'installent au redémarrage.
+
+Journal : `%APPDATA%\Rangeur CC\logs\rangeur-cc.log`. Réglages › « Copier le diagnostic » copie l'état de l'installation et la fin du journal, sans le nom d'utilisateur Windows.
 
 Bac à sable (aucun vrai dossier touché) :
 

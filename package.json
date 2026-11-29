@@ -1,7 +1,7 @@
 {
   "name": "rangeur-cc",
   "productName": "Rangeur CC",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Installe automatiquement le CC Sims 4 téléchargé dans le bon dossier Mods.",
   "main": "src/main.js",
   "author": "Rangeur CC",
@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/run.js && node test/browse.js",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
   },
   "build": {
     "appId": "fr.rangeurcc.app",
@@ -34,16 +35,30 @@
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": true,
-      "shortcutName": "Rangeur CC"
-    }
+      "shortcutName": "Rangeur CC",
+      "artifactName": "Rangeur-CC-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Nerow75",
+        "repo": "rangeur-cc",
+        "releaseType": "draft"
+      }
+    ]
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
     "adm-zip": "^0.6.1",
+    "electron-updater": "^6.8.11",
     "node-unrar-js": "^2.0.2"
   },
   "devDependencies": {
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nerow75/rangeur-cc.git"
   }
 }

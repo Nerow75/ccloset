@@ -1,0 +1,38 @@
+# Pousser un tag vX.Y.Z (identique à "version" dans package.json) :
+# tests, build de l'installeur, puis release brouillon avec le .exe et le latest.yml
+# qu'utilise la mise à jour automatique. Relire les notes et publier le brouillon sur GitHub.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Vérifier que le tag correspond à la version
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "Le tag $GITHUB_REF_NAME ne correspond pas à package.json ($v)"; exit 1
+          fi
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Build et publication
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

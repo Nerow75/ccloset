@@ -1,7 +1,9 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, Notification, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, Notification, nativeImage, clipboard } = require('electron');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { autoUpdater } = require('electron-updater');
 const { pathToFileURL } = require('url');
 
 const { Store } = require('./core/store');
@@ -11,6 +13,7 @@ const { installDownload, setEnabled, itemDir, removeIfEmpty, isRelevant } = requ
 const { readModOptions, enableMods, isGameRunning } = require('./core/options');
 const { TsrBrowser } = require('./core/tsr-browse');
 const { tsrItemId } = require('./core/preview');
+const { Logger } = require('./core/log');
 
 const tsr = new TsrBrowser();
 
@@ -21,6 +24,10 @@ if (process.env.RCC_SANDBOX) {
   app.setPath('documents', path.join(sb, 'Documents'));
   app.setPath('downloads', path.join(sb, 'Downloads'));
 }
+
+const log = new Logger(path.join(app.getPath('userData'), 'logs'));
+process.on('uncaughtException', err => log.error('Exception non gérée :', err));
+process.on('unhandledRejection', err => log.error('Promesse rejetée non gérée :', err));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -38,6 +45,7 @@ let paths = null;
 let quitting = false;
 const activity = [];
 let queue = Promise.resolve();
+let update = { status: app.isPackaged ? 'idle' : 'dev' };
 
 // ---------------------------------------------------------------- état
 
@@ -52,6 +60,7 @@ function resolvePaths() {
   }
   paths = simsDir ? layout(simsDir) : null;
   if (paths) ensureModsDir(paths.simsDir);
+  log.info('Dossier du jeu :', paths ? paths.simsDir : 'introuvable');
 }
 
 function previewUrl(item) {
@@ -70,6 +79,7 @@ async function getState() {
     items: store.items.map(i => ({ ...i, previewUrl: previewUrl(i), hashes: undefined })),
     activity,
     modOptions: options,
+    update,
     gameRunning: await isGameRunning(),
     waitingDownloads: countWaitingDownloads()
   };
@@ -86,6 +96,7 @@ function send(channel, payload) {
 }
 
 function pushActivity(entry) {
+  log[entry.status === 'error' ? 'error' : 'info'](`[${entry.status}]`, entry.message);
   activity.unshift({ ...entry, at: Date.now() });
   activity.length = Math.min(activity.length, 40);
   send('activity', activity[0]);
@@ -105,6 +116,7 @@ async function processFile(file, origin) {
     return;
   }
   send('busy', { file: path.basename(file) });
+  log.info(`Traitement (${origin}) :`, path.basename(file));
   try {
     const res = await installDownload(file, {
       paths,
@@ -117,6 +129,7 @@ async function processFile(file, origin) {
     pushActivity({ status: res.status, message: res.message, itemId: res.item && res.item.id });
     if (res.status === 'installed') notifyInstalled(res.item);
   } catch (err) {
+    log.error(err);
     pushActivity({ status: 'error', message: `Échec pour ${path.basename(file)} : ${err.message}` });
   } finally {
     store.data.lastScanAt = Date.now();
@@ -145,8 +158,9 @@ function startWatcher() {
   if (!dir || !fs.existsSync(dir)) return;
   watcher = new DownloadWatcher(dir);
   watcher.on('file', f => enqueue(f, 'watch'));
-  watcher.on('error', () => setTimeout(startWatcher, 5000));
+  watcher.on('error', err => { log.warn('Surveillance interrompue, relance dans 5 s :', err && err.message); setTimeout(startWatcher, 5000); });
   watcher.start();
+  log.info('Surveille :', dir);
   if (store.data.lastScanAt) watcher.scanSince(store.data.lastScanAt - 5000);
 }
 
@@ -204,17 +218,109 @@ function showWindow() {
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, 'tray.png')));
   tray.setToolTip('Rangeur CC : surveille tes téléchargements');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Ouvrir Rangeur CC', click: showWindow },
-    { label: 'Ouvrir le dossier Mods', click: () => paths && shell.openPath(paths.modsDir) },
-    { type: 'separator' },
-    { label: 'Quitter', click: () => { quitting = true; app.quit(); } }
-  ]));
+  refreshTrayMenu();
   tray.on('click', showWindow);
 }
 
-function applyLoginItem() {
+function refreshTrayMenu() {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Ouvrir Rangeur CC', click: showWindow },
+    { label: 'Ouvrir le dossier Mods', click: () => paths && shell.openPath(paths.modsDir) },
+    ...(update.status === 'ready' ? [{ type: 'separator' }, { label: `Installer la version ${update.version} et redémarrer`, click: installUpdate }] : []),
+    { type: 'separator' },
+    { label: 'Quitter', click: () => { quitting = true; app.quit(); } }
+  ]));
+}
+
+// ---------------------------------------------------------------- mises à jour (releases GitHub)
+
+const UPDATE_EVERY = 6 * 3600 * 1000;
+
+function setUpdate(patch) {
+  update = { ...update, ...patch };
+  send('update', update);
+}
+
+function initUpdater() {
   if (!app.isPackaged) return;
+  autoUpdater.logger = log;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('checking-for-update', () => setUpdate({ status: 'checking', error: null }));
+  autoUpdater.on('update-not-available', () => setUpdate({ status: 'none', checkedAt: Date.now() }));
+  autoUpdater.on('update-available', i => setUpdate({ status: 'downloading', version: i.version, percent: 0 }));
+  autoUpdater.on('download-progress', p => setUpdate({ status: 'downloading', percent: Math.round(p.percent) }));
+  autoUpdater.on('update-downloaded', i => {
+    setUpdate({ status: 'ready', version: i.version });
+    refreshTrayMenu();
+    if (store.settings.notifications && Notification.isSupported()) {
+      const n = new Notification({ title: 'Mise à jour prête', body: `Rangeur CC ${i.version} s'installera au prochain redémarrage de l'app.`, silent: true });
+      n.on('click', showWindow);
+      n.show();
+    }
+  });
+  autoUpdater.on('error', err => {
+    log.warn('Mise à jour impossible :', err && err.message);
+    if (update.status !== 'ready') setUpdate({ status: 'error', error: 'Impossible de vérifier les mises à jour (connexion ?).' });
+  });
+  checkForUpdates();
+  setInterval(checkForUpdates, UPDATE_EVERY);
+}
+
+function checkForUpdates() {
+  if (!app.isPackaged || update.status === 'downloading' || update.status === 'ready') return;
+  autoUpdater.checkForUpdates().catch(() => { /* déjà journalisé par l'événement error */ });
+}
+
+function installUpdate() {
+  if (update.status !== 'ready') return;
+  log.info('Installation de la mise à jour', update.version);
+  quitting = true;
+  if (store) { store.data.lastScanAt = Date.now(); store.save(); }
+  autoUpdater.quitAndInstall(true, true);
+}
+
+// ---------------------------------------------------------------- diagnostic
+
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Retire le nom d'utilisateur Windows des chemins avant de copier le diagnostic.
+function anonymize(text) {
+  const home = os.homedir();
+  let out = text.replace(new RegExp(escapeRe(home), 'gi'), '%USERPROFILE%');
+  const user = path.basename(home);
+  if (user.length > 2) out = out.replace(new RegExp(`\\b${escapeRe(user)}\\b`, 'gi'), '<utilisateur>');
+  return out;
+}
+
+async function diagnostic() {
+  const o = paths ? readModOptions(paths.optionsIni) : null;
+  const yes = v => (v ? 'oui' : 'non');
+  const items = store.items;
+  const lines = [
+    `Rangeur CC ${app.getVersion()} (Electron ${process.versions.electron}, Windows ${os.release()} ${process.arch})`,
+    `Date : ${new Date().toLocaleString('fr-FR')}`,
+    `Mise à jour : ${update.status}${update.version ? ' ' + update.version : ''}${update.error ? ' (' + update.error + ')' : ''}`,
+    `Dossier du jeu : ${paths ? paths.simsDir : 'introuvable'}`,
+    `Dossiers du jeu trouvés : ${findSimsUserDirs(app.getPath('documents')).map(d => d.path).join(' | ') || 'aucun'}`,
+    `Dossier surveillé : ${store.settings.downloadsDir} (existe : ${yes(fs.existsSync(store.settings.downloadsDir))})`,
+    `Options du jeu : ${o ? `CC ${o.modsEnabled ? 'activé' : 'désactivé'}, scripts ${o.scriptModsEnabled ? 'activés' : 'désactivés'}` : 'Options.ini illisible'}`,
+    `Jeu lancé : ${yes(await isGameRunning())}`,
+    `CC : ${items.length} (${items.filter(i => !i.enabled).length} désactivés, ${items.filter(i => i.hasScript).length} avec script)`,
+    `Réglages : ${['sortByCategory', 'removeAfterInstall', 'notifications', 'openAtLogin', 'keepInTray'].map(k => `${k}=${yes(store.settings[k])}`).join(', ')}`,
+    '',
+    '--- Activité récente',
+    ...activity.slice(0, 15).map(a => `${new Date(a.at).toLocaleTimeString('fr-FR')} [${a.status}] ${a.message}`),
+    '',
+    '--- Journal',
+    log.tail(150)
+  ];
+  return anonymize(lines.join('\n'));
+}
+
+function applyLoginItem() {
+  if (!app.isPackaged || process.env.RCC_SANDBOX) return;
   app.setLoginItemSettings({ openAtLogin: !!store.settings.openAtLogin, args: ['--hidden'] });
 }
 
@@ -265,7 +371,13 @@ ipcMain.handle('item:openSource', (_e, id) => {
 ipcMain.handle('tsr:tree', () => TsrBrowser.tree());
 
 ipcMain.handle('tsr:more', async (_e, q) => {
-  const res = await tsr.more({ category: String(q.category), sub: q.sub ? String(q.sub) : null, order: q.order === 'popular' ? 'popular' : 'new', reset: !!q.reset });
+  let res;
+  try {
+    res = await tsr.more({ category: String(q.category), sub: q.sub ? String(q.sub) : null, order: q.order === 'popular' ? 'popular' : 'new', reset: !!q.reset });
+  } catch (err) {
+    log.warn('TSR :', q.category, q.sub || '', err && err.message);
+    throw err;
+  }
   const installed = new Set(store.items.map(i => tsrItemId(i.sourceUrl)).filter(Boolean));
   return { ...res, items: res.items.map(i => ({ ...i, installed: installed.has(i.id) })) };
 });
@@ -273,6 +385,11 @@ ipcMain.handle('tsr:more', async (_e, q) => {
 ipcMain.handle('tsr:open', (_e, url) => {
   if (/^https:\/\/www\.thesimsresource\.com\//i.test(String(url))) shell.openExternal(url);
 });
+
+ipcMain.handle('update:check', () => checkForUpdates());
+ipcMain.handle('update:install', () => installUpdate());
+ipcMain.handle('diag:copy', async () => { clipboard.writeText(await diagnostic()); });
+ipcMain.handle('diag:openLogs', () => shell.openPath(log.dir));
 
 ipcMain.handle('open:mods', () => paths && shell.openPath(paths.modsDir));
 ipcMain.handle('open:downloads', () => shell.openPath(store.settings.downloadsDir));
@@ -346,11 +463,13 @@ app.whenReady().then(() => {
   const firstRun = !store.data.lastScanAt;
   if (firstRun) { store.data.lastScanAt = Date.now(); store.save(); }
   app.setAppUserModelId('fr.rangeurcc.app');
+  log.info(`Démarrage de Rangeur CC ${app.getVersion()}${startHidden ? ' (en arrière-plan)' : ''}`);
   resolvePaths();
   applyLoginItem();
   createTray();
   createWindow();
   startWatcher();
+  initUpdater();
   setInterval(() => { store.data.lastScanAt = Date.now(); store.save(); }, 60000);
 });
 

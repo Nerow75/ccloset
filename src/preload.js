@@ -27,6 +27,11 @@ contextBridge.exposeInMainWorld('cc', {
   enableModsInGame: () => invoke('mods:enableInGame'),
   importFiles: files => invoke('import:files', files.map(f => webUtils.getPathForFile(f))),
   processExisting: () => invoke('downloads:processExisting'),
+  checkUpdate: () => invoke('update:check'),
+  installUpdate: () => invoke('update:install'),
+  copyDiagnostic: () => invoke('diag:copy'),
+  openLogs: () => invoke('diag:openLogs'),
+  onUpdate: cb => on('update', cb),
   onChange: cb => on('library:changed', cb),
   onActivity: cb => on('activity', cb),
   onBusy: cb => on('busy', cb)

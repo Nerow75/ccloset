@@ -285,6 +285,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .activity .error { color: var(--danger); }
 .activity .empty-line { color: var(--muted); }
 .version { color: var(--muted); font-size: 12px; margin-top: 18px; }
+.update-line { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.update-line.ready { color: var(--accent); font-weight: 600; }
 
 /* ---------- glisser-déposer + toasts */
 .drop { position: fixed; inset: 12px; z-index: 20; border: 2px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--accent-soft) 85%, transparent); display: grid; place-items: center; font-size: 18px; font-weight: 650; color: var(--accent); pointer-events: none; }
