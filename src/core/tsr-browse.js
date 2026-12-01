@@ -8,6 +8,15 @@
 const { TREE, classifyTsr } = require('./taxonomy');
 const { packsFromText } = require('./packs');
 
+// Site en maintenance (page d'attente servie en 200 ou 503) : une erreur à part, pour le dire
+// clairement au lieu d'afficher un rayon vide. Le message passe tel quel par l'IPC.
+const MAINTENANCE = /back online|tidy things up|under maintenance|scheduled maintenance|maintenance mode|be right back/i;
+function maintenanceError() {
+  const err = new Error('SITE_MAINTENANCE');
+  err.code = 'SITE_MAINTENANCE';
+  return err;
+}
+
 const BASE = 'https://www.thesimsresource.com';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const PAGE_TTL = 10 * 60 * 1000;
@@ -79,8 +88,11 @@ class TsrBrowser {
       const t = setTimeout(() => ctl.abort(), 20000);
       try {
         const res = await this.fetch(url, { signal: ctl.signal, headers: { 'User-Agent': UA, 'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.8' } });
+        if (res.status === 503) throw maintenanceError();
         if (!res.ok) throw new Error(`TSR a répondu ${res.status}`);
-        const items = parseListing(await res.text());
+        const html = await res.text();
+        const items = parseListing(html);
+        if (!items.length && MAINTENANCE.test(html)) throw maintenanceError();
         this.pages.set(url, { at: this.now(), items });
         return items;
       } finally {
@@ -133,4 +145,4 @@ class TsrBrowser {
   }
 }
 
-module.exports = { TsrBrowser, parseListing };
+module.exports = { TsrBrowser, parseListing, MAINTENANCE };

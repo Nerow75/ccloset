@@ -1,5 +1,9 @@
 # Historique des versions
 
+## 2.0.1 (01/12/2026)
+
+- Trouver du CC : quand The Sims Resource ou Mod The Sims est en maintenance, CCloset le dit clairement au lieu d'afficher des rayons vides. Les rayons se remplissent à nouveau dès que le site revient.
+
 ## 2.0.0 (29/11/2026)
 
 - Doublons et conflits : CCloset compare le contenu des `.package`. Deux copies ou deux versions du même CC forment un groupe « Doublon » (bandeau, « Garder celui-ci » met les autres à la corbeille). Deux CC actifs qui modifient les mêmes éléments du jeu sont signalés « Conflit », avec un interrupteur pour chacun et « Ignorer ». Badges sur les cartes, détail dans Réglages › Entretien.

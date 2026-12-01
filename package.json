@@ -1,7 +1,7 @@
 {
   "name": "rangeur-cc",
   "productName": "CCloset",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "CCloset installe automatiquement le CC Sims 4 téléchargé dans le bon dossier Mods.",
   "main": "src/main.js",
   "author": "NRW",

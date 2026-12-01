@@ -1017,9 +1017,9 @@ async function loadBrowse(reset) {
     const known = new Set(browse.items.map(i => i.id));
     browse.items.push(...res.items.filter(i => !known.has(i.id)));
     browse.done = res.done || (!res.items.length && !reset);
-  } catch {
+  } catch (err) {
     if (token !== browse.token) return;
-    browse.error = 'tsr.unreachable';
+    browse.error = /SITE_MAINTENANCE/.test(String(err && err.message)) ? 'tsr.maintenance' : 'tsr.unreachable';
   } finally {
     if (token === browse.token) { browse.loading = false; renderTsrGrid(); }
   }

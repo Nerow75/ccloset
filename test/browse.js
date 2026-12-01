@@ -51,6 +51,19 @@ const item = (id, slug, title, extra = {}) => `<div class="item-wrapper" data-it
     assert.ok(calls.length - before <= 3, 'les pages déjà lues viennent du cache');
   });
 
+  await ok('site en maintenance : erreur à part, rien en cache', async () => {
+    const page = '<html><body><h1>We are working to tidy things up</h1><p>We will be back online soon.</p></body></html>';
+    let n = 0;
+    const fetchImpl = async () => { n++; return { ok: true, status: 200, text: async () => page }; };
+    const b = new TsrBrowser({ fetchImpl });
+    await assert.rejects(() => b.more({ category: 'Cheveux', sub: 'Homme' }), /SITE_MAINTENANCE/);
+    const before = n;
+    await assert.rejects(() => b.more({ category: 'Cheveux', sub: 'Homme', reset: true }), /SITE_MAINTENANCE/);
+    assert.ok(n > before, 'la page d\'attente ne reste pas en cache');
+    const b503 = new TsrBrowser({ fetchImpl: async () => ({ ok: false, status: 503, text: async () => '' }) });
+    await assert.rejects(() => b503.more({ category: 'Cheveux', sub: 'Homme' }), /SITE_MAINTENANCE/);
+  });
+
   await ok('Mod The Sims : lit une liste, filtre par sous-rayon, pagine', async () => {
     const { MtsBrowser, parseMtsListing, mtsItemId } = require('../src/core/mts-browse');
     const card = (id, title, views) => `<li data-component="" class="smol-card-component">
