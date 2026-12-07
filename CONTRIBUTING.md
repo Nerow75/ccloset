@@ -60,6 +60,9 @@ Journal : `%APPDATA%\CCloset\logs\ccloset.log`. Les réglages de « Rangeur CC �
 - `src/core/options.js` : réglages mods de `Options.ini`, version du jeu (`GameVersion.txt`)
 - `src/core/adopt.js` : reprise du CC déjà présent dans Mods (repérage, regroupement, rangement), testée seule
 - `src/core/health.js` : doublons et conflits (index des `.package`, comparaison des ressources), testé seul
+- `src/core/modscan.js` : état du dossier Mods (fichiers trop profonds, suspects, taille) et remontée des fichiers, testé seul
+- `src/core/watch.js` : mises à jour des CC et créateurs suivis (dates lues sur les pages, file de requêtes espacée par site), testé seul
+- `src/core/sharelist.js` : liste de CC partagée (page HTML avec ses données JSON), testé seul
 - `src/core/packs.js` : packs du jeu (noms et codes, lecture sur les pages TSR et Mod The Sims, packs installés). `RCC_GAME_DIR` force le dossier du jeu en développement
 - `src/core/fiftyfifty.js` : logique de l'assistant 50/50 (sans fichiers, testée seule)
 - `src/core/log.js` : journal

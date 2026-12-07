@@ -20,7 +20,10 @@ const I18N = require('./renderer/i18n');
 const FF = require('./core/fiftyfifty');
 const { scanUnmanaged, adoptUnits } = require('./core/adopt');
 const { scanHealth, groupKey } = require('./core/health');
+const { scanMods, fixDepth, insideMods } = require('./core/modscan');
 const { findOwnedPacks, packsFromPage, PACKS } = require('./core/packs');
+const W = require('./core/watch');
+const { entryOf, buildListHtml, parseList, matchInstalled } = require('./core/sharelist');
 
 const tsr = new TsrBrowser();
 const mts = new MtsBrowser();
@@ -241,12 +244,13 @@ function scheduleHealth(delay = 3000) {
     const sig = librarySig();
     try {
       const r = await scanHealth([...store.items], paths, healthCache);
+      r.files = scanMods(paths, store.items);
       const before = JSON.stringify(health);
       health = r;
       healthSig = sig;
       if (JSON.stringify(health) !== before) {
         send('library:changed');
-        log.info(`Analyse : ${r.dupes.length} groupe(s) de doublons, ${r.conflicts.length} conflit(s)`);
+        log.info(`Analyse : ${r.dupes.length} groupe(s) de doublons, ${r.conflicts.length} conflit(s), ${r.files.tooDeep.length} trop profond(s), ${r.files.suspect.length} suspect(s)`);
       }
     } catch (err) {
       log.warn('Analyse des doublons :', err.message);
@@ -261,7 +265,100 @@ function healthState() {
   if (librarySig() !== healthSig && !healthTimer && !healthBusy) scheduleHealth();
   const ignored = new Set(store.data.healthIgnore || []);
   const live = g => g.ids.every(id => store.getItem(id)) && !ignored.has(groupKey(g.ids));
-  return { dupes: health.dupes.filter(live), conflicts: health.conflicts.filter(live) };
+  return { dupes: health.dupes.filter(live), conflicts: health.conflicts.filter(live), files: health.files || null };
+}
+
+// ---------------------------------------------------------------- suivi des sites
+// Mises à jour des CC installés et nouveautés des créateurs suivis. Toutes les requêtes passent
+// par la même file, espacée par site (3 s pour TSR, 31 s pour Mod The Sims, son Crawl-delay).
+const polite = new W.Polite();
+let watch = { running: false, done: 0, total: 0 };
+let followBusy = false;
+
+const updateIds = () => store.items.filter(W.hasUpdate).map(i => i.id);
+
+function sendWatch() { send('watch', { ...watch }); }
+
+function notifyText(title, body) {
+  if (!store.settings.notifications || !Notification.isSupported()) return;
+  const n = new Notification({ title, body, silent: true });
+  n.on('click', showWindow);
+  n.show();
+}
+
+/** En arrière-plan : quelques CC par passage, chacun au plus une fois par semaine. À la demande : tous. */
+async function checkUpdates(manual = false) {
+  if (watch.running) return 0;
+  const now = Date.now();
+  const maxAge = manual ? 6 * 3600e3 : 7 * W.DAY;
+  const todo = store.items
+    .filter(i => W.siteOf(i.sourceUrl) && now - (i.updCheckedAt || 0) > maxAge)
+    .sort((a, b) => (a.updCheckedAt || 0) - (b.updCheckedAt || 0))
+    .slice(0, manual ? 5000 : 12);
+  if (manual) { store.data.updRunAt = now; store.save(); }
+  if (!todo.length) return 0;
+  const before = new Set(updateIds());
+  watch = { running: true, done: 0, total: todo.length, manual };
+  sendWatch();
+  let fails = 0;
+  for (const it of todo) {
+    if (store.getItem(it.id)) {
+      try {
+        const at = await W.fetchUpdatedAt(it.sourceUrl, polite);
+        store.updateItem(it.id, { siteUpdatedAt: at || undefined, updCheckedAt: Date.now() });
+        fails = 0;
+      } catch (err) {
+        if (err.status === 404 || err.status === 410) store.updateItem(it.id, { updCheckedAt: Date.now() });
+        else if (++fails >= 4) { log.warn('Mises à jour du CC : arrêt après plusieurs échecs :', err.message); break; }
+      }
+    }
+    watch.done++;
+    sendWatch();
+  }
+  watch = { running: false, done: 0, total: 0 };
+  sendWatch();
+  const fresh = updateIds().filter(id => !before.has(id));
+  if (fresh.length) {
+    log.info(`Mises à jour du CC : ${fresh.length} nouvelle(s)`);
+    notifyText(t('notif.updates', { n: fresh.length }), fresh.map(id => store.getItem(id).name).slice(0, 3).join(', '));
+  }
+  send('library:changed');
+  return fresh.length;
+}
+
+async function checkFollows(force = false) {
+  if (followBusy) return 0;
+  followBusy = true;
+  let added = 0;
+  const who = [];
+  try {
+    for (const f of store.data.follows || []) {
+      if (!force && Date.now() - (f.checkedAt || 0) < 6 * 3600e3) continue;
+      try {
+        const fresh = W.freshItems(f, await W.fetchCreatorItems(f, polite));
+        if (fresh.length) { f.fresh = [...fresh, ...(f.fresh || [])].slice(0, 40); added += fresh.length; who.push(f.name); }
+        f.checkedAt = Date.now();
+        f.error = null;
+      } catch (err) {
+        f.error = err.code === 'SITE_MAINTENANCE' ? 'maintenance' : 'failed';
+        log.warn('Créateur suivi :', f.name, err.message);
+      }
+      store.save();
+    }
+  } finally {
+    followBusy = false;
+  }
+  if (added) {
+    notifyText(t('notif.creators', { n: added }), who.slice(0, 3).join(', '));
+    send('library:changed');
+  }
+  return added;
+}
+
+function followsState() {
+  return (store.data.follows || []).map(f => ({
+    key: f.key, site: f.site, name: f.name, fresh: f.fresh || [], checkedAt: f.checkedAt || null, error: f.error || null
+  }));
 }
 
 // ---------------------------------------------------------------- packs du jeu
@@ -316,6 +413,10 @@ async function getState() {
     patch: checkPatch(),
     patchOff: patchOffState(),
     health: healthState(),
+    updates: updateIds(),
+    updRunAt: store.data.updRunAt || null,
+    watch,
+    follows: followsState(),
     ownedPacks: ownedPacks ? ownedPacks.codes : null,
     packNames: Object.fromEntries(PACKS.map(p => [p.code, p.name])),
     modOptions: options,
@@ -372,7 +473,18 @@ async function processFile(file, origin) {
     });
     if (res.status === 'ignored' && origin !== 'manual') return;
     pushActivity({ status: res.status, ...activityText(res), itemId: res.item && res.item.id });
-    if (res.status === 'installed') { notifyInstalled(res.item); markCacheDirty(); }
+    if (res.status === 'installed') {
+      notifyInstalled(res.item);
+      markCacheDirty();
+      const src = W.siteOf(res.item.sourceUrl);
+      if (src) {
+        for (const old of store.items) {
+          const o = old.id !== res.item.id && W.siteOf(old.sourceUrl);
+          if (o && o.site === src.site && o.id === src.id && old.siteUpdatedAt) store.updateItem(old.id, { updSeen: old.siteUpdatedAt });
+        }
+      }
+    }
+    return res;
   } catch (err) {
     log.error(err);
     pushActivity({ status: 'error', key: 'act.failed', vars: { f: path.basename(file), e: err.message } });
@@ -727,6 +839,41 @@ ipcMain.handle('health:keep', async (_e, ids, keepId) => {
   return n;
 });
 
+// Dossier Mods : fichiers trop profonds, suspects, taille. Revu à l'ouverture d'Entretien.
+ipcMain.handle('mods:rescan', () => scheduleHealth(300));
+
+ipcMain.handle('mods:fixDepth', (_e, rels) => {
+  const r = fixDepth(paths, store.items, Array.isArray(rels) ? rels.map(String) : []);
+  for (const f of r.folders) store.updateItem(f.id, { folder: f.folder });
+  if (r.moved) markCacheDirty();
+  log.info(`Fichiers trop profonds remontés : ${r.moved}`);
+  scheduleHealth(200);
+  send('library:changed');
+  return r.moved;
+});
+
+ipcMain.handle('mods:trash', async (_e, rel) => {
+  const full = insideMods(paths, rel);
+  if (!full) throw new Error(t('err.notFound'));
+  await shell.trashItem(full);
+  scheduleHealth(200);
+});
+
+// Archive oubliée dans Mods : installée comme un téléchargement, puis mise à la corbeille.
+ipcMain.handle('mods:install', async (_e, rel) => {
+  const full = insideMods(paths, rel);
+  if (!full) throw new Error(t('err.notFound'));
+  const res = await processFile(full, 'manual');
+  if (res && (res.status === 'installed' || res.status === 'duplicate') && fs.existsSync(full)) await shell.trashItem(full).catch(() => {});
+  scheduleHealth(300);
+  return res ? res.status : 'failed';
+});
+
+ipcMain.handle('mods:show', (_e, rel) => {
+  const full = insideMods(paths, rel);
+  if (full) shell.showItemInFolder(full);
+});
+
 ipcMain.handle('onboarding:done', () => {
   store.data.onboarded = true;
   store.save();
@@ -827,6 +974,95 @@ ipcMain.handle('tsr:more', async (_e, q) => {
 
 ipcMain.handle('tsr:open', (_e, url) => {
   if (Object.values(SITE_URL).some(re => re.test(String(url)))) shell.openExternal(url);
+});
+
+// Mises à jour du CC, créateurs suivis, listes partagées
+ipcMain.handle('watch:check', () => checkUpdates(true));
+ipcMain.handle('watch:seen', (_e, id) => {
+  const it = findItem(id);
+  store.updateItem(id, { updSeen: it.siteUpdatedAt || Date.now() });
+  send('library:changed');
+});
+
+ipcMain.handle('follow:add', async (_e, q) => {
+  let url = typeof q === 'string' ? q.trim() : null;
+  let hint = null;
+  if (q && q.itemId) { const it = findItem(q.itemId); url = it.sourceUrl; hint = it.creator; }
+  if (!url || !/^https?:\/\//i.test(url)) throw new Error(t('err.creatorUrl'));
+  let c;
+  try { c = await W.resolveCreator(url, polite, hint); } catch (err) {
+    throw new Error(err.code === 'SITE_MAINTENANCE' ? t('err.siteDown') : t('err.creatorNotFound'));
+  }
+  if (!c) throw new Error(t('err.creatorNotFound'));
+  const key = W.creatorKey(c);
+  const list = store.data.follows || (store.data.follows = []);
+  if (list.some(f => f.key === key)) return c.name;
+  const f = { key, site: c.site, kind: c.kind, id: c.id, name: c.name, addedAt: Date.now(), checkedAt: Date.now(), seen: [], fresh: [] };
+  W.freshItems(f, c.items);
+  list.push(f);
+  store.save();
+  log.info('Créateur suivi :', c.name, `(${c.site})`);
+  send('library:changed');
+  return c.name;
+});
+ipcMain.handle('follow:remove', (_e, key) => {
+  store.data.follows = (store.data.follows || []).filter(f => f.key !== key);
+  store.save();
+  send('library:changed');
+});
+ipcMain.handle('follow:clear', (_e, key) => {
+  for (const f of store.data.follows || []) if (!key || f.key === key) f.fresh = [];
+  store.save();
+  send('library:changed');
+});
+ipcMain.handle('follow:check', () => checkFollows(true));
+ipcMain.handle('follow:open', (_e, key) => {
+  const f = (store.data.follows || []).find(x => x.key === key);
+  if (f) shell.openExternal(W.pageUrl(f));
+});
+
+ipcMain.handle('list:export', async (_e, ids) => {
+  const items = (Array.isArray(ids) ? ids : []).map(id => store.getItem(id)).filter(Boolean);
+  if (!items.length) return null;
+  const day = new Date().toISOString().slice(0, 10);
+  const r = await dialog.showSaveDialog(win, {
+    title: t('dlg.share'),
+    defaultPath: path.join(app.getPath('documents'), `${t('share.file')} ${day}.html`),
+    filters: [{ name: 'HTML', extensions: ['html'] }]
+  });
+  if (r.canceled || !r.filePath) return null;
+  const entries = items.map(it => {
+    const e = entryOf(it, t.label);
+    if (it.preview) {
+      const img = nativeImage.createFromPath(path.join(cacheDir(), it.preview));
+      if (!img.isEmpty()) e.thumb = 'data:image/jpeg;base64,' + img.resize({ width: 104 }).toJPEG(72).toString('base64');
+    }
+    return e;
+  });
+  const names = Object.fromEntries(PACKS.map(p => [p.code, p.name]));
+  fs.writeFileSync(r.filePath, buildListHtml(entries, { t, lang: t.lang, title: t('share.title', { n: entries.length }), packName: c => names[c] || c }));
+  log.info(`Liste partagée : ${entries.length} CC`);
+  shell.showItemInFolder(r.filePath);
+  return path.basename(r.filePath);
+});
+
+ipcMain.handle('list:open', async (_e, file) => {
+  if (!file) {
+    const r = await dialog.showOpenDialog(win, { title: t('dlg.openList'), properties: ['openFile'], filters: [{ name: 'CCloset', extensions: ['html', 'htm', 'json'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    file = r.filePaths[0];
+  }
+  if (typeof file !== 'string' || !fs.existsSync(file) || fs.statSync(file).size > 30e6) throw new Error(t('err.notList'));
+  const list = parseList(fs.readFileSync(file, 'utf8'));
+  if (!list) throw new Error(t('err.notList'));
+  const ids = matchInstalled(list.items, store.items);
+  return { name: path.basename(file).replace(/\.(html?|json)$/i, ''), at: list.at, items: list.items.map((e, i) => ({ ...e, installedId: ids[i] })) };
+});
+
+ipcMain.handle('list:openPages', async (_e, urls) => {
+  const list = (Array.isArray(urls) ? urls : []).filter(u => /^https?:\/\//i.test(String(u))).slice(0, 60);
+  for (const u of list) { shell.openExternal(u); await new Promise(r => setTimeout(r, 350)); }
+  return list.length;
 });
 
 ipcMain.handle('update:check', () => checkForUpdates());
@@ -937,6 +1173,9 @@ app.whenReady().then(() => {
     if (r) { log.info(`Jeu trouvé : ${r.dir} (${r.codes.length} pack(s))`); send('library:changed'); }
   }).catch(() => {});
   setTimeout(() => backfillPacks().catch(() => {}), 20000);
+  setTimeout(() => checkFollows().catch(() => {}), 60000);
+  setTimeout(() => checkUpdates().catch(() => {}), 120000);
+  setInterval(() => { checkFollows().catch(() => {}); checkUpdates().catch(() => {}); }, 30 * 60000);
   setInterval(() => { store.data.lastScanAt = Date.now(); store.save(); }, 60000);
 });
 

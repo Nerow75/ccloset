@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 2.1.0 (07/12/2026)
+
+- Vérifier mon CC (Réglages › Entretien, anciennement « Doublons et conflits ») repère aussi le CC rangé trop profond : le jeu ignore un `.package` à plus de 5 sous-dossiers de Mods et un `.ts4script` à plus d'un. Un bandeau le signale, « Remonter » ou « Tout remonter » le déplace à une place que le jeu lit, avec tous les fichiers de son dossier.
+- Fichiers suspects dans Mods : `.package` ou `.ts4script` illisibles, archives jamais extraites (« Installer » les range comme un téléchargement), téléchargements incomplets. « Corbeille » pour chacun.
+- Mises à jour du CC : CCloset compare la date de mise à jour de la page d'un CC (The Sims Resource, Mod The Sims) à sa date d'installation. Badge « Mise à jour » sur la carte, bandeau, notification, fenêtre « Mises à jour du CC » avec « Vérifier maintenant ». En arrière-plan, quelques CC à la fois, chacun une fois par semaine, en respectant le délai de 30 s demandé par Mod The Sims.
+- Créateurs suivis : « Suivre » dans le menu d'un CC, ou un lien collé dans la fenêtre « Créateurs suivis » (bouton « Mes créateurs » dans Trouver du CC). Leurs nouveautés s'affichent dans un bandeau et une notification.
+- Partager une liste : en mode Sélectionner, « Partager » enregistre une page HTML avec le lien de chaque CC, lisible par n'importe qui. Ouverte dans CCloset (Réglages › Ouvrir une liste partagée, ou glissée dans la fenêtre), elle montre ce qui est déjà installé et ouvre les pages de ce qui manque.
+- Taille du dossier Mods dans Entretien, et fenêtre « Les plus lourds » avec les 10 CC qui pèsent le plus.
+
 ## 2.0.1 (01/12/2026)
 
 - Trouver du CC : quand The Sims Resource ou Mod The Sims est en maintenance, CCloset le dit clairement au lieu d'afficher des rayons vides. Les rayons se remplissent à nouveau dès que le site revient.

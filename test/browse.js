@@ -125,5 +125,68 @@ const item = (id, slug, title, extra = {}) => `<div class="item-wrapper" data-it
     assert.strictEqual(cfSlug('https://www.curseforge.com/sims4/create-a-sim/long-hair'), 'long-hair');
   });
 
+  await ok('mises à jour : dates TSR et Mod The Sims, règle du jour, file polie', async () => {
+    const W = require('../src/core/watch');
+    const html = item(55, 'sims4-hair-long', 'Robe', { lastUpdated: '1796540400', publishDate: '1790000000' }) + item(56, 'x', 'Autre', { lastUpdated: '1799999999' });
+    assert.strictEqual(W.tsrUpdatedAt(html, '55'), 1796540400000);
+    assert.strictEqual(W.tsrUpdatedAt(html, '99'), null);
+    const mts = 'Uploaded: <em>13th&nbsp;Oct&nbsp;2024</em>, 1.4 MB. <strong>Updated</strong>: 2nd Dec 2025 at 3:00 PM';
+    assert.strictEqual(W.mtsUpdatedAt(mts), Date.UTC(2025, 11, 2));
+    assert.deepStrictEqual(W.siteOf('https://modthesims.info/d/686638/x.html'), { site: 'mts', id: '686638' });
+    assert.deepStrictEqual(W.siteOf('https://www.thesimsresource.com/downloads/details/category/a/title/b/id/1799919/'), { site: 'tsr', id: '1799919' });
+
+    const day = new Date(2026, 11, 3, 15).getTime();
+    assert.ok(!W.hasUpdate({ installedAt: day, siteUpdatedAt: new Date(2026, 11, 3, 1).getTime() }), 'même jour : déjà la bonne version');
+    assert.ok(W.hasUpdate({ installedAt: day, siteUpdatedAt: new Date(2026, 11, 5).getTime() }));
+    assert.ok(!W.hasUpdate({ installedAt: day, siteUpdatedAt: new Date(2026, 11, 5).getTime(), updSeen: new Date(2026, 11, 5).getTime() }), 'marquée comme vue');
+
+    let clock = 0;
+    const waits = [];
+    const p = new W.Polite({
+      now: () => clock, sleep: async ms => { waits.push(ms); clock += ms; },
+      fetchImpl: async url => ({ ok: true, status: 200, url, text: async () => 'Uploaded: <em>1st Jan 2026</em>' })
+    });
+    await Promise.all([W.fetchUpdatedAt('https://modthesims.info/d/1/a.html', p), W.fetchUpdatedAt('https://modthesims.info/d/2/b.html', p)]);
+    assert.deepStrictEqual(waits, [31000], 'deux pages Mod The Sims : 31 s entre les deux (Crawl-delay)');
+  });
+
+  await ok('créateurs : lien, artiste ou simple membre TSR, nouveautés', async () => {
+    const W = require('../src/core/watch');
+    assert.deepStrictEqual(W.creatorFromUrl('https://modthesims.info/m/10370681'), { site: 'mts', id: '10370681' });
+    assert.deepStrictEqual(W.creatorFromUrl('https://www.thesimsresource.com/members/qicc/downloads/browse/'), { site: 'tsr', kind: 'members', name: 'qicc' });
+    const calls = [];
+    const fetchImpl = async url => {
+      calls.push(url);
+      if (/\/artists\//.test(url)) return { ok: false, status: 404, text: async () => '' };
+      if (/\/members\/Cr%C3%A9a\//.test(url)) return { ok: true, status: 200, url, text: async () => item(3, 'sims4-hair', 'C') + item(2, 'sims4-hair', 'B') };
+      return { ok: true, status: 200, url, text: async () => item(9999, 'sims4-hair', 'Fiche') };
+    };
+    const p = new W.Polite({ fetchImpl, gaps: { tsr: 0 } });
+    const c = await W.resolveCreator('https://www.thesimsresource.com/downloads/details/category/a/title/b/id/9999/', p);
+    assert.deepStrictEqual([c.site, c.kind, c.name, c.items.length], ['tsr', 'members', 'Créa', 2]);
+    assert.ok(calls.every(u => !/\/(artists|members)\/[^/]+\/?$/.test(u)), 'jamais la page profil, interdite par robots.txt');
+    const f = { seen: [] };
+    assert.strictEqual(W.freshItems(f, c.items).length, 2);
+    assert.strictEqual(W.freshItems(f, [{ id: '4', title: 'D', url: 'u' }, ...c.items]).length, 1, 'seul le nouveau compte');
+    assert.strictEqual(W.creatorKey(c), 'tsr:créa');
+  });
+
+  await ok('liste partagée : page lisible, relue par CCloset, déjà installé reconnu', () => {
+    const S = require('../src/core/sharelist');
+    const t = (k, v = {}) => ({ 'share.lede': `${v.n} CC le ${v.d}`, 'share.by': `par ${v.n}` }[k] || k);
+    const items = [
+      { id: 'a', name: 'Robe <b>rose</b>', creator: 'Ana', sourceUrl: 'https://www.thesimsresource.com/downloads/details/category/x/title/y/id/1234/', category: 'Vêtements', subcategory: 'Femme', packs: ['EP01'] },
+      { id: 'b', name: 'Canapé', creator: null, sourceUrl: null, category: 'Meubles et objets' }
+    ];
+    const html = S.buildListHtml(items.map(i => S.entryOf(i)), { t, lang: 'fr', title: 'Ma liste', at: Date.UTC(2026, 11, 7) });
+    assert.ok(html.includes('Robe &lt;b&gt;rose&lt;/b&gt;') && !html.includes('<b>rose'), 'le texte est échappé');
+    assert.ok(html.includes('href="https://www.thesimsresource.com/downloads/details/category/x/title/y/id/1234/"'));
+    const back = S.parseList(html);
+    assert.deepStrictEqual(back.items.map(e => [e.name, e.url && 'url', e.packs]), [['Robe <b>rose</b>', 'url', ['EP01']], ['Canapé', null, []]]);
+    const mine = [{ id: 'x', name: 'Autre nom', sourceUrl: 'https://www.thesimsresource.com/downloads/1234' }, { id: 'y', name: 'canapé', creator: null }];
+    assert.deepStrictEqual(S.matchInstalled(back.items, mine), ['x', 'y']);
+    assert.strictEqual(S.parseList('<html>rien</html>'), null);
+  });
+
   console.log(`\n${n} test(s) réussi(s)`);
 })().catch(e => { console.error('  FAIL', e); process.exitCode = 1; });

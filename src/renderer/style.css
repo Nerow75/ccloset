@@ -570,3 +570,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .lr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 2px 6px; font-size: 13px; color: var(--muted); text-align: left; }
 .badges { flex-wrap: wrap; right: 8px; }
 .row.wrap { flex-wrap: wrap; }
+
+/* Créateurs suivis, liste partagée */
+.fol-add { display: flex; gap: 8px; margin: 0 0 10px; }
+.text-input { flex: 1; min-width: 0; height: 34px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; }
+.text-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+.fol-name { color: var(--ink); font-weight: 600; }
+.lr-ok { color: var(--muted); font-size: 12.5px; white-space: nowrap; }

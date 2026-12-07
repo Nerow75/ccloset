@@ -431,6 +431,46 @@ await test('doublons et conflits : copie exacte, deux versions, ressource rempla
     assert.deepStrictEqual(P.packsIn(game), ['EP01', 'GP02', 'SP12']);
   });
 
+  await test('dossier Mods : trop profond, fichiers suspects, taille, remontée', () => {
+    const { scanMods, fixDepth, insideMods } = require('../src/core/modscan');
+    const hp = layout(path.join(root, 'ModScan', 'Les Sims 4'));
+    const put = (rel, data) => { const f = path.join(hp.modsDir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
+    const pkg = makePackage(11);
+    const zip = Buffer.from('PK\u0003\u0004 script');
+    put('1/2/3/4/5/ok.package', pkg);                     // 5 sous-dossiers : lu par le jeu
+    put('1/2/3/4/5/6/Robe/deep.package', pkg);            // 7 : ignoré
+    put('Robe/deep-extra.txt', 'x');
+    put('Scripts/MCCC/mc_cmd.ts4script', zip);            // 2 : ignoré pour un script
+    put('Scripts/MCCC/mc_cmd.package', pkg);
+    put('[Script] Bon/bon.ts4script', zip);               // 1 : lu
+    put('vide.package', Buffer.alloc(0));
+    put('faux.package', 'pas un dbpf');
+    put('Pack.zip', 'PK');
+    put('robe.package.crdownload', 'x');
+    const items = [{ id: 'mc', name: 'MCCC', enabled: true, folder: path.join('Scripts', 'MCCC'), files: ['mc_cmd.ts4script', 'mc_cmd.package'] }];
+
+    const r = scanMods(hp, items);
+    const deep = r.tooDeep.map(f => f.rel.replace(/\\/g, '/')).sort();
+    assert.deepStrictEqual(deep, ['1/2/3/4/5/6/Robe/deep.package', 'Scripts/MCCC/mc_cmd.ts4script']);
+    assert.strictEqual(r.tooDeep.find(f => f.script).id, 'mc', 'le fichier est rattaché à son CC');
+    const sus = Object.fromEntries(r.suspect.map(f => [path.basename(f.rel), f.reason]));
+    assert.deepStrictEqual(sus, { 'vide.package': 'broken', 'faux.package': 'broken', 'Pack.zip': 'archive', 'robe.package.crdownload': 'partial' });
+    assert.strictEqual(r.size.files, 10);
+    assert.strictEqual(r.size.top[0].id, 'mc', 'un CC compte avec tous ses fichiers');
+
+    const fixed = fixDepth(hp, items, r.tooDeep.map(f => f.rel));
+    assert.strictEqual(fixed.moved, 3);
+    assert.ok(fs.existsSync(path.join(hp.modsDir, 'MCCC', 'mc_cmd.ts4script')), 'le script remonte à 1 sous-dossier');
+    assert.ok(fs.existsSync(path.join(hp.modsDir, '1', 'Robe', 'deep.package')), 'le .package remonte sous son premier dossier');
+    assert.ok(!fs.existsSync(path.join(hp.modsDir, 'Scripts')), 'les dossiers vidés disparaissent');
+    assert.deepStrictEqual(fixed.folders, [{ id: 'mc', folder: 'MCCC' }]);
+    items[0].folder = 'MCCC';
+    assert.strictEqual(scanMods(hp, items).tooDeep.length, 0);
+
+    assert.strictEqual(insideMods(hp, '../../etc'), null, 'jamais hors du dossier Mods');
+    assert.ok(insideMods(hp, 'Pack.zip'));
+  });
+
   fs.rmSync(root, { recursive: true, force: true });
   console.log(`\n${passed} test(s) réussi(s)` + (process.exitCode ? ', avec des échecs' : ''));
 })();

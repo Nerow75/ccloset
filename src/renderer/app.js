@@ -226,6 +226,17 @@ function renderBanners(d) {
     }));
   }
   const h = d.health;
+  const deep = h && h.files ? deepGroups(h.files, d.items) : [];
+  if (deep.length && !state.deepLater && !ff && !(d.onboarding && !state.obDone)) {
+    box.append(banner({
+      title: t('files.bTitle', { n: deep.length }),
+      text: t('files.bText'),
+      actions: [
+        { label: t('health.see'), primary: true, onClick: openHealth },
+        { label: t('later'), onClick: () => { state.deepLater = true; render(); } }
+      ]
+    }));
+  }
   if (h && h.dupes.length && !state.healthLater && !ff && !(d.onboarding && !state.obDone)) {
     box.append(banner({
       title: t('health.bTitle', { n: h.dupes.reduce((s, g) => s + g.ids.length - 1, 0) }),
@@ -233,6 +244,29 @@ function renderBanners(d) {
       actions: [
         { label: t('health.see'), primary: true, onClick: openHealth },
         { label: t('later'), onClick: () => { state.healthLater = true; render(); } }
+      ]
+    }));
+  }
+  const upd = d.updates || [];
+  if (upd.length && !state.updLater && !ff && !(d.onboarding && !state.obDone)) {
+    box.append(banner({
+      title: t('upd2.bTitle', { n: upd.length }),
+      text: t('upd2.bText'),
+      actions: [
+        { label: t('health.see'), primary: true, onClick: openUpdates },
+        { label: t('later'), onClick: () => { state.updLater = true; render(); } }
+      ]
+    }));
+  }
+  const fresh = (d.follows || []).filter(f => f.fresh.length);
+  const nFresh = fresh.reduce((s, f) => s + f.fresh.length, 0);
+  if (nFresh && state.freshLater !== nFresh && !ff && !(d.onboarding && !state.obDone)) {
+    box.append(banner({
+      title: t('fol.bTitle', { n: nFresh, who: fresh.map(f => f.name).slice(0, 3).join(', ') }),
+      text: t('fol.bText'),
+      actions: [
+        { label: t('health.see'), primary: true, onClick: openCreators },
+        { label: t('later'), onClick: () => { state.freshLater = nFresh; render(); } }
       ]
     }));
   }
@@ -309,6 +343,7 @@ function packBadge(packs) {
 }
 
 function renderGrid(d) {
+  state.updates = new Set(d.updates || []);
   state.issues = new Map();
   if (d.health) {
     for (const g of d.health.conflicts) for (const id of g.ids) state.issues.set(id, 'conflict');
@@ -370,6 +405,7 @@ function card(item) {
   const badges = [];
   if (item.hasScript) badges.push(el('span', { class: 'badge' }, 'Script'));
   if (item.trayFiles && item.trayFiles.length) badges.push(el('span', { class: 'badge' }, (item.kind === 'tray' ? '' : '+ ') + t('badge.tray')));
+  if (state.updates && state.updates.has(item.id)) badges.push(el('span', { class: 'badge ok', title: t('upd2.badgeTitle') }, t('upd2.badge')));
   const issue = state.issues && state.issues.get(item.id);
   if (issue) badges.push(el('span', { class: 'badge vip', title: t(issue === 'dupe' ? 'badge.dupeTitle' : 'badge.conflictTitle') }, t(issue === 'dupe' ? 'badge.dupe' : 'badge.conflict')));
   const pb = packBadge(item.packs);
@@ -463,6 +499,7 @@ function renderSelBar(d, visible) {
       btn(t(allShown ? 'sel.none' : 'sel.all'), selectAllVisible, 'ghost'),
       btn(t('sel.enable'), () => run(() => cc.setManyEnabled(ids, true), t('sel.enabled', { n: toOn })), '', !toOn),
       btn(t('sel.disable'), () => run(() => cc.setManyEnabled(ids, false), t('sel.disabled', { n: toOff })), '', !toOff),
+      btn(t('share.btn'), () => run(async () => { const f = await cc.exportList(ids); if (f) toast(t('share.saved', { f })); }), '', !n),
       btn(t('sel.delete'), () => { state.selConfirm = true; renderSelBar(d, visible); }, 'danger-ghost', !n),
       btn(t('sel.done'), () => setSelecting(false), 'primary')));
 }
@@ -587,13 +624,257 @@ function openScripts() {
   });
 }
 
+const FILE_ICON = '<path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M14 3.5V8h4"/>';
+const SIZE_ICON = '<path d="M4 19.5h16M7 16.5V11M12 16.5V5.5M17 16.5V8.5"/>';
+
+/** Ligne d'un fichier que la bibliothèque ne connaît pas. */
+function fileRow(rel, note, actions) {
+  const parts = rel.split(/[\\/]/);
+  const th = el('div', { class: 'lr-thumb' });
+  th.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">${FILE_ICON}</g></svg>`;
+  return el('li', { class: 'lr-row' },
+    th,
+    el('div', { class: 'lr-text' },
+      el('strong', { title: rel }, parts[parts.length - 1]),
+      el('small', { title: rel }, [note, parts.length > 1 ? 'Mods › ' + parts.slice(0, -1).join(' › ') : 'Mods'].filter(Boolean).join(' · '))),
+    el('div', { class: 'row' }, actions));
+}
+
+/** Fichiers trop profonds, regroupés : un CC de la bibliothèque compte une fois. */
+function deepGroups(files, items) {
+  const byId = new Map(items.map(i => [i.id, i]));
+  const seen = new Map();
+  for (const f of files.tooDeep) {
+    const key = f.id && byId.has(f.id) ? f.id : f.rel;
+    if (!seen.has(key)) seen.set(key, { item: f.id ? byId.get(f.id) : null, rels: [], script: false, rel: f.rel });
+    const g = seen.get(key);
+    g.rels.push(f.rel);
+    g.script = g.script || f.script;
+  }
+  return [...seen.values()];
+}
+
+function fileSections(d, out) {
+  const files = d.health && d.health.files;
+  if (!files) return;
+  const byId = new Map(d.items.map(i => [i.id, i]));
+  const deep = deepGroups(files, d.items);
+  if (deep.length) {
+    const all = deep.flatMap(g => g.rels);
+    out.push(el('h3', { class: 'lr-sec' }, t('files.deep', { n: deep.length })), el('p', { class: 'lr-help' }, t('files.deepHelp')),
+      el('div', { class: 'lr-head' }, el('span', {}, t('files.deepWhere')),
+        el('button', { class: 'btn small primary', 'data-k': 'fixall', onclick: () => run(async () => {
+          const n = await cc.modsFixDepth(all);
+          toast(t('files.fixed', { n }));
+        }) }, t('files.fixAll'))),
+      el('ul', { class: 'lr-list' }, deep.map(g => {
+        const note = t(g.script ? 'files.depthScript' : 'files.depthPackage');
+        const fix = el('button', { class: 'btn small', onclick: () => run(async () => toast(t('files.fixed', { n: await cc.modsFixDepth(g.rels) }))) }, t('files.fix'));
+        return g.item ? listRow(g.item, [fix], note) : fileRow(g.rel, note, [el('button', { class: 'btn small ghost', onclick: () => run(() => cc.modsShow(g.rel)) }, t('files.show')), fix]);
+      })));
+  }
+  if (files.suspect.length) {
+    out.push(el('h3', { class: 'lr-sec' }, t('files.suspect', { n: files.suspect.length })), el('p', { class: 'lr-help' }, t('files.suspectHelp')),
+      el('ul', { class: 'lr-list' }, files.suspect.map(f => {
+        const note = t('files.' + f.reason);
+        const it = f.id && byId.get(f.id);
+        if (it) {
+          return listRow(it, [
+            el('button', { class: 'btn small', onclick: () => run(() => cc.openFolder(it.id)) }, t('menu.folder')),
+            el('button', { class: 'btn small', onclick: () => run(() => cc.remove(it.id), t('files.trashed')) }, t('files.trash'))
+          ], note);
+        }
+        const actions = [el('button', { class: 'btn small ghost', onclick: () => run(() => cc.modsShow(f.rel)) }, t('files.show'))];
+        if (f.reason === 'archive') actions.push(el('button', { class: 'btn small primary', onclick: () => run(() => cc.modsInstall(f.rel)) }, t('files.install')));
+        actions.push(el('button', { class: 'btn small', onclick: () => run(() => cc.modsTrash(f.rel), t('files.trashed')) }, t('files.trash')));
+        return fileRow(f.rel, note, actions);
+      })));
+  }
+}
+
+function openHeavy() {
+  cc.modsRescan().catch(() => {});
+  openList(d => {
+    const s = d.health && d.health.files ? d.health.files.size : null;
+    const byId = new Map(d.items.map(i => [i.id, i]));
+    const out = [listMark(SIZE_ICON), el('h2', { id: 'ffTitle' }, t('heavy.title'))];
+    if (!s) out.push(el('p', { class: 'ob-lede' }, t('health.wait')));
+    else if (!s.top.length) out.push(el('p', { class: 'ob-lede' }, t('heavy.none')));
+    else {
+      out.push(el('p', { class: 'ob-lede' }, t('heavy.lede', { size: fmtSize(s.total), n: s.files })),
+        el('ul', { class: 'lr-list' }, s.top.map(e => {
+          const it = e.id && byId.get(e.id);
+          return it
+            ? listRow(it, [el('button', { class: 'btn small', onclick: () => run(() => cc.openFolder(it.id)) }, t('menu.folder')), itemSwitch(it)], fmtSize(e.size))
+            : fileRow(e.rel, fmtSize(e.size), [el('button', { class: 'btn small ghost', onclick: () => run(() => cc.modsShow(e.rel)) }, t('files.show'))]);
+        })));
+    }
+    out.push(el('div', { class: 'ob-foot' }, el('span'), el('button', { class: 'btn', onclick: closeFF }, t('close'))));
+    return out;
+  });
+}
+
+const UPD_ICON = '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v3.5H16"/><path d="M12 8.5V12l2.5 1.5"/>';
+const FOL_ICON = '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M17.5 8v6M14.5 11h6"/>';
+const LIST_ICON = '<path d="M9 6.5h10.5M9 12h10.5M9 17.5h10.5"/><circle cx="5" cy="6.5" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="17.5" r="1"/>';
+
+/** Site et identifiant d'un CC d'après sa page (même règle que le processus principal). */
+function siteKey(url) {
+  const u = String(url || '');
+  let m = /thesimsresource\.com/i.test(u) && (u.match(/(?:itemId|\/id)\/(\d{4,})/i) || u.match(/\/downloads\/(\d{4,})/i));
+  if (m) return 'tsr:' + m[1];
+  m = /modthesims\.info/i.test(u) && (u.match(/\/d\/(\d+)/) || u.match(/[?&]t=(\d+)/));
+  return m ? 'mts:' + m[1] : null;
+}
+
+function followOf(item) {
+  const site = (siteKey(item.sourceUrl) || '').split(':')[0];
+  if (!site || !item.creator) return null;
+  return (state.data.follows || []).find(f => f.site === site && f.name.toLowerCase() === item.creator.toLowerCase()) || null;
+}
+
+const dayFmt = ts => new Intl.DateTimeFormat(t.locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(ts);
+
+function openUpdates() {
+  openList(d => {
+    const byId = new Map(d.items.map(i => [i.id, i]));
+    const list = (d.updates || []).map(id => byId.get(id)).filter(Boolean);
+    const checkable = d.items.filter(i => siteKey(i.sourceUrl)).length;
+    const w = d.watch || {};
+    const out = [listMark(UPD_ICON), el('h2', { id: 'ffTitle' }, t('upd2.title'))];
+    out.push(el('p', { class: 'ob-lede' }, !checkable ? t('upd2.noSource') : list.length ? t('upd2.lede') : t('upd2.none', { n: checkable })));
+    if (list.length) {
+      out.push(el('ul', { class: 'lr-list' }, list.map(it => listRow(it, [
+        el('button', { class: 'btn small primary', 'data-k': 'up' + it.id, onclick: () => run(() => cc.openSource(it.id)) }, t('upd2.see')),
+        el('button', { class: 'btn small', onclick: () => run(() => cc.updateSeen(it.id)) }, t('upd2.done'))
+      ], t('upd2.on', { d: dayFmt(it.siteUpdatedAt) })))));
+      out.push(el('p', { class: 'ff-note' }, t('upd2.how')));
+    }
+    if (checkable) {
+      out.push(el('p', { class: 'ff-note' }, w.running
+        ? t('upd2.progress', { done: w.done, total: w.total })
+        : d.updRunAt ? t('upd2.last', { d: relDate(d.updRunAt) }) : t('upd2.auto')));
+    }
+    out.push(el('div', { class: 'ob-foot' },
+      checkable ? el('button', { class: 'btn', 'data-k': 'chk', disabled: !!w.running, onclick: () => run(async () => {
+        const n = await cc.checkUpdates();
+        toast(n ? t('upd2.found', { n }) : t('upd2.nothing'));
+      }) }, t(w.running ? 'upd2.checking' : 'upd2.check')) : el('span'),
+      el('button', { class: 'btn' + (list.length ? '' : ' primary'), onclick: closeFF }, t('close'))));
+    return out;
+  });
+}
+
+function remoteThumb(src) {
+  const th = el('div', { class: 'lr-thumb' });
+  if (src) th.append(el('img', { src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }));
+  else th.insertAdjacentHTML('beforeend', PLACEHOLDER);
+  return th;
+}
+
+function openCreators() {
+  state.folInput = state.folInput || '';
+  openList(d => {
+    const list = d.follows || [];
+    const out = [listMark(FOL_ICON), el('h2', { id: 'ffTitle' }, t('fol.title')), el('p', { class: 'ob-lede' }, t('fol.lede'))];
+    const input = el('input', {
+      type: 'url', class: 'text-input', 'data-k': 'folin', value: state.folInput, placeholder: t('fol.placeholder'), 'aria-label': t('fol.placeholder'),
+      oninput: e => { state.folInput = e.target.value; }
+    });
+    const add = async () => {
+      const v = state.folInput.trim();
+      if (!v || state.folBusy) return;
+      state.folBusy = true; drawList();
+      try {
+        const n = await cc.follow(v);
+        state.folInput = '';
+        toast(t('fol.added', { n }));
+      } catch (e) {
+        toast(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), { kind: 'error' });
+      } finally {
+        state.folBusy = false;
+        if (state.ffModal === 'list') drawList();
+      }
+    };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+    out.push(el('div', { class: 'fol-add' }, input,
+      el('button', { class: 'btn primary', 'data-k': 'foladd', disabled: !!state.folBusy, onclick: add }, t(state.folBusy ? 'fol.adding' : 'fol.add'))));
+    if (!list.length) out.push(el('p', { class: 'ff-note' }, t('fol.none')));
+    for (const f of list) {
+      const site = f.site === 'mts' ? 'Mod The Sims' : 'The Sims Resource';
+      out.push(el('div', { class: 'lr-head' },
+        el('span', {}, el('strong', { class: 'fol-name' }, f.name), ' · ' + site + (f.fresh.length ? ' · ' + t('fol.newN', { n: f.fresh.length }) : '')),
+        el('div', { class: 'row' },
+          f.fresh.length ? el('button', { class: 'btn small ghost', onclick: () => run(() => cc.followClear(f.key)) }, t('fol.seen')) : null,
+          el('button', { class: 'btn small ghost', onclick: () => run(() => cc.followOpen(f.key)) }, t('fol.page')),
+          el('button', { class: 'btn small ghost', onclick: () => run(() => cc.unfollow(f.key), t('fol.removed', { n: f.name })) }, t('fol.unfollow')))));
+      if (f.fresh.length) {
+        out.push(el('ul', { class: 'lr-list' }, f.fresh.map(it => el('li', { class: 'lr-row' },
+          remoteThumb(it.image),
+          el('div', { class: 'lr-text' }, el('strong', { title: it.title }, it.title), el('small', {}, [it.date ? relDate(it.date) : null, it.packs && it.packs.length ? t('packs.n', { n: it.packs.length }) : null].filter(Boolean).join(' · ') || site)),
+          el('div', { class: 'row' }, el('button', { class: 'btn small', onclick: () => run(() => cc.tsrOpen(it.url)) }, t('fol.open')))))));
+      } else {
+        out.push(el('p', { class: 'lr-help' }, f.error === 'maintenance' ? t('tsr.maintenance', { site }) : f.error ? t('fol.failed') : t('fol.nothing', { d: f.checkedAt ? relDate(f.checkedAt) : '' })));
+      }
+    }
+    out.push(el('div', { class: 'ob-foot' },
+      list.length ? el('button', { class: 'btn', onclick: () => run(async () => { const n = await cc.followCheck(); toast(n ? t('fol.found', { n }) : t('fol.nothingNew')); }) }, t('upd2.check')) : el('span'),
+      el('button', { class: 'btn', onclick: closeFF }, t('close'))));
+    return out;
+  });
+}
+
+async function openSharedList(file) {
+  const list = await cc.openList(file || null);
+  if (list) showSharedList(list);
+}
+
+function showSharedList(list) {
+  state.sharedList = list;
+  state.listConfirm = false;
+  openList(d => {
+    const L = state.sharedList;
+    const bySite = new Map();
+    for (const i of d.items) { const k = siteKey(i.sourceUrl); if (k) bySite.set(k, i.id); }
+    const ids = new Set(d.items.map(i => i.id));
+    const rows = L.items.map(e => ({ e, have: (e.installedId && ids.has(e.installedId)) || (siteKey(e.url) && bySite.has(siteKey(e.url))) }));
+    const missing = rows.filter(r => !r.have && r.e.url);
+    const nHave = rows.filter(r => r.have).length;
+    const out = [listMark(LIST_ICON), el('h2', { id: 'ffTitle' }, L.name),
+      el('p', { class: 'ob-lede' }, t('list.lede', { n: L.items.length, have: nHave, miss: L.items.length - nHave }))];
+    out.push(el('ul', { class: 'lr-list' }, rows.sort((a, b) => a.have - b.have).map(({ e, have }) => el('li', { class: 'lr-row' + (have ? ' off' : '') },
+      remoteThumb(null),
+      el('div', { class: 'lr-text' }, el('strong', { title: e.name }, e.name),
+        el('small', {}, [e.creator, e.sub ? `${e.category} › ${e.sub}` : e.category, e.packs.length ? packBadgeText(e.packs) : null].filter(Boolean).join(' · '))),
+      el('div', { class: 'row' }, have ? el('span', { class: 'lr-ok' }, t('list.have'))
+        : e.url ? el('button', { class: 'btn small', onclick: () => run(() => cc.openPages([e.url])) }, t('list.open')) : el('span', { class: 'lr-ok' }, t('share.noLink')))))));
+    out.push(el('p', { class: 'ff-note' }, t('list.how')));
+    const many = missing.length > 10;
+    out.push(el('div', { class: 'ob-foot' },
+      el('button', { class: 'btn', onclick: closeFF }, t('close')),
+      missing.length ? el('button', { class: 'btn primary', 'data-k': 'all', onclick: () => {
+        if (many && !state.listConfirm) { state.listConfirm = true; drawList(); return; }
+        state.listConfirm = false;
+        run(() => cc.openPages(missing.map(r => r.e.url)), t('list.opened', { n: Math.min(missing.length, 60) }));
+      } }, state.listConfirm ? t('list.openSure', { n: Math.min(missing.length, 60) }) : t('list.openAll', { n: missing.length })) : null));
+    return out;
+  });
+}
+
+function packBadgeText(packs) {
+  const names = state.data.packNames || {};
+  return packs.map(p => names[p] || p).join(', ');
+}
+
 function openHealth() {
+  cc.modsRescan().catch(() => {});
   openList(d => {
     const h = d.health || { dupes: [], conflicts: [] };
     const byId = new Map(d.items.map(i => [i.id, i]));
     const ignore = g => el('button', { class: 'btn small ghost', onclick: () => run(() => cc.healthIgnore(g.ids)) }, t('health.ignore'));
     const out = [listMark(HEALTH_ICON), el('h2', { id: 'ffTitle' }, t('health.title'))];
-    if (!h.dupes.length && !h.conflicts.length) {
+    const fl = h.files || { tooDeep: [], suspect: [] };
+    if (!h.dupes.length && !h.conflicts.length && !fl.tooDeep.length && !fl.suspect.length) {
       out.push(el('p', { class: 'ob-lede' }, d.health ? t('health.none') : t('health.wait')));
     } else {
       out.push(el('p', { class: 'ob-lede' }, t('health.lede')));
@@ -620,6 +901,7 @@ function openHealth() {
           ]))));
       }
     }
+    fileSections(d, out);
     out.push(el('div', { class: 'ob-foot' }, el('span'), el('button', { class: 'btn', onclick: closeFF }, t('close'))));
     return out;
   });
@@ -665,8 +947,14 @@ function openMenu(wrap, item) {
   const wasOpen = state.openMenu && state.openMenu.parentNode === wrap;
   closeMenu();
   if (wasOpen) return;
+  const hasUpd = state.updates && state.updates.has(item.id);
+  const fol = followOf(item);
+  const canFollow = item.creator && siteKey(item.sourceUrl);
   const menu = el('div', { class: 'menu', role: 'menu', onclick: e => e.stopPropagation() },
-    el('button', { role: 'menuitem', onclick: () => { closeMenu(); run(() => cc.openSource(item.id)); } }, t(item.sourceUrl ? 'menu.source' : 'menu.search')),
+    el('button', { role: 'menuitem', onclick: () => { closeMenu(); run(() => cc.openSource(item.id)); } }, t(hasUpd ? 'upd2.menu' : item.sourceUrl ? 'menu.source' : 'menu.search')),
+    hasUpd ? el('button', { role: 'menuitem', onclick: () => { closeMenu(); run(() => cc.updateSeen(item.id)); } }, t('upd2.done')) : null,
+    fol ? el('button', { role: 'menuitem', onclick: () => { closeMenu(); run(() => cc.unfollow(fol.key), t('fol.removed', { n: fol.name })); } }, t('fol.menuOff', { n: fol.name }))
+      : canFollow ? el('button', { role: 'menuitem', onclick: () => { closeMenu(); run(async () => toast(t('fol.added', { n: await cc.follow({ itemId: item.id }) }))); } }, t('fol.menu', { n: item.creator })) : null,
     el('button', { role: 'menuitem', disabled: !item.folder, onclick: () => { closeMenu(); run(() => cc.openFolder(item.id)); } }, t('menu.folder')),
     el('button', { role: 'menuitem', class: 'danger', onclick: () => askDelete(menu, item) }, t('menu.delete')));
   wrap.append(menu);
@@ -1100,8 +1388,11 @@ function renderSettings(d) {
   $('#adoptLine').textContent = d.unmanaged ? t('set.adoptLine', { n: d.unmanaged }) : t('set.adoptNone');
   $('#btnAdopt').hidden = !d.unmanaged;
   const h = d.health;
+  const fl = h && h.files ? { p: deepGroups(h.files, d.items).length, s: h.files.suspect.length } : { p: 0, s: 0 };
   $('#healthLine').textContent = !h ? t('set.healthWait')
-    : h.dupes.length || h.conflicts.length ? t('set.healthLine', { d: h.dupes.length, c: h.conflicts.length }) : t('set.healthNone');
+    : h.dupes.length || h.conflicts.length || fl.p || fl.s ? t('set.healthLine', { d: h.dupes.length, c: h.conflicts.length, ...fl }) : t('set.healthNone');
+  $('#sizeLine').textContent = h && h.files ? t('set.sizeLine', { size: fmtSize(h.files.size.total), n: h.files.size.files }) : '';
+  $('#btnHeavy').hidden = !(h && h.files && h.files.size.top.length);
   $('#packsLine').textContent = d.ownedPacks ? t('set.packsLine', { n: d.ownedPacks.length }) : t('set.packsNone');
   $('#btnScripts').hidden = !d.items.some(i => i.hasScript && i.folder);
   $('#version').textContent = `CCloset ${d.version}`;
@@ -1156,6 +1447,11 @@ $('#btnClearCache').onclick = () => run(async () => {
 });
 $('#btnAdopt').onclick = () => { openSettings(false); openAdopt(); };
 $('#btnHealth').onclick = () => { openSettings(false); openHealth(); };
+$('#btnHeavy').onclick = () => { openSettings(false); openHeavy(); };
+$('#btnUpdates').onclick = () => { openSettings(false); openUpdates(); };
+$('#btnCreators').onclick = () => { openSettings(false); openCreators(); };
+$('#btnOpenList').onclick = () => { openSettings(false); run(() => openSharedList()); };
+$('#btnMyCreators').onclick = () => openCreators();
 $('#btnScripts').onclick = () => { openSettings(false); openScripts(); };
 $('#btnTour').onclick = () => { openSettings(false); setTimeout(startTour, 200); };
 $('#tour').addEventListener('click', e => { if (e.target.id === 'tour') endTour(); });
@@ -1225,7 +1521,16 @@ window.addEventListener('drop', e => {
   dragDepth = 0;
   $('#drop').hidden = true;
   const files = [...e.dataTransfer.files];
-  if (files.length) run(() => cc.importFiles(files));
+  const lists = files.filter(f => /\.html?$/i.test(f.name));
+  const rest = files.filter(f => !lists.includes(f));
+  if (lists.length) run(() => openSharedList(lists[0]));
+  if (rest.length) run(() => cc.importFiles(rest));
+});
+
+cc.onWatch(w => {
+  if (!state.data) return;
+  state.data.watch = w;
+  if (state.ffModal === 'list' && state.listBuild) drawList();
 });
 
 let refreshTimer = null;
