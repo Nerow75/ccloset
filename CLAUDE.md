@@ -57,6 +57,16 @@ npm run dist    # installeur local, sans publier (Windows)
 - Aucun élément de marque EA ou Les Sims dans le logo ou les visuels.
 - Une nouvelle règle de rangement ou de catégorie arrive avec son test dans `test/`.
 
+## Suivi des tâches (Hub NRW)
+
+Les tâches de ce projet sont dans le Hub NRW, commun au Mac, au PC fixe et au cloud. Le plugin `taches-nrw` donne au début de la session les tâches ouvertes et les commandes.
+
+- Vrai travail (code, maquette, réglage) : prendre la tâche qui correspond, sinon la créer. Pas pour une simple question.
+- Avant de finir : écrire la suite dans la tâche et pousser son code. Ce qui reste sur une seule machine ne se reprend pas ailleurs.
+- Tâche marquée « NE PAS REPRENDRE ICI » : prévenir NRW, ne pas forcer.
+- Après la mise en production d'une version : lancer `version <nom>`, qui y range les tâches finies.
+- Pas de liste au début de la session : le plugin ou le hub manque. Continuer sans, et le dire à la fin.
+
 ## Publication
 
 Un tag `vX.Y.Z` construit une release en brouillon ; la publier l'envoie à toutes les apps installées. Tag, `npm run release` et publication : seulement avec un accord. Étapes dans `CONTRIBUTING.md`.
